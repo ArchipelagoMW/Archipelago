@@ -1652,8 +1652,8 @@ def patch_rom(multiworld: MultiWorld, rom: TokenRom, player: int):
         rom.write_byte(0x18003E, 0x05)  # make ganon invincible until enough triforce pieces are collected
     elif local_world.options.goal in ['ganon_pedestal']:
         rom.write_byte(0x18003E, 0x06)
-    elif local_world.options.goal in ['bosses']:
-        rom.write_byte(0x18003E, 0x02)  # make ganon invincible until all bosses are beat
+    elif local_world.options.goal in ['dungeons']:
+        rom.write_byte(0x18003E, 0x02)  # make ganon invincible until enough dungeons are cleared
     elif local_world.options.goal in ['crystals']:
         rom.write_byte(0x18003E, 0x04)  # make ganon invincible until all crystals
     else:
@@ -1661,8 +1661,10 @@ def patch_rom(multiworld: MultiWorld, rom: TokenRom, player: int):
 
     rom.write_byte(0x18005E, local_world.options.crystals_needed_for_gt)
     # Goal mode 2 uses this byte as a dungeon-clear count, not a crystal count.
-    rom.write_byte(0x18005F, 12 if local_world.options.goal == 'bosses'
-                   else local_world.options.crystals_needed_for_ganon)
+    if local_world.options.goal == 'dungeons':
+        rom.write_byte(0x18005F, local_world.options.dungeons_needed_for_ganon)
+    else:
+        rom.write_byte(0x18005F, local_world.options.crystals_needed_for_ganon)
 
     # Bitfield - enable text box to show with free roaming items
     #
@@ -2595,8 +2597,14 @@ def write_strings(rom: TokenRom, multiworld: MultiWorld, player: int):
     else:
         tt['sign_ganons_tower'] = f'You need {multiworld.worlds[player].options.crystals_needed_for_gt} crystals to enter.'
 
-    if multiworld.worlds[player].options.goal == 'bosses':
-        tt['sign_ganon'] = 'You need to kill all bosses, Ganon last.'
+    if multiworld.worlds[player].options.goal == 'dungeons':
+        dungeons_required = multiworld.worlds[player].options.dungeons_needed_for_ganon.value
+        if dungeons_required == 1:
+            tt['sign_ganon'] = 'You need to clear a dungeon to beat Ganon.'
+        elif dungeons_required == 12:
+            tt['sign_ganon'] = 'You need to clear all dungeons to beat Ganon.'
+        else:
+            tt['sign_ganon'] = f'You need to clear {dungeons_required} dungeons to beat Ganon.'
     elif multiworld.worlds[player].options.goal == 'ganon_pedestal':
         tt['sign_ganon'] = 'You need to pull the pedestal to defeat Ganon.'
     elif multiworld.worlds[player].options.goal == "ganon":
