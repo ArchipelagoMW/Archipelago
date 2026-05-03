@@ -282,6 +282,7 @@ class ALTTPWorld(World):
     def __init__(self, *args, **kwargs):
         self.dungeon_local_item_names = set()
         self.dungeon_specific_item_names = set()
+        self.in_game_hint_data = None
         self.rom_name_available_event = threading.Event()
         self.pushed_shop_inventories = threading.Event()
         self.has_progressive_bows = False
