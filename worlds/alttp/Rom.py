@@ -45,6 +45,30 @@ VANILLA_BONK_PRIZES = bytes((
     0xDB, 0x79, 0xE3, 0x45, 0xAC, 0x79, 0xE3, 0xDB,
     0xDB, 0xE3, 0xE3, 0x79, 0xD8, 0xDD,
 ))
+BOSS_PRIZE_DUNGEON_COUNTER_ADDRESSES: dict[str, int] = {
+    "Eastern Palace - Prize": 0x187002,
+    "Desert Palace - Prize": 0x187003,
+    "Tower of Hera - Prize": 0x18700A,
+    "Palace of Darkness - Prize": 0x187006,
+    "Swamp Palace - Prize": 0x187005,
+    "Skull Woods - Prize": 0x187008,
+    "Thieves' Town - Prize": 0x18700B,
+    "Ice Palace - Prize": 0x187009,
+    "Misery Mire - Prize": 0x187007,
+    "Turtle Rock - Prize": 0x18700C,
+}
+BOSS_PRIZE_DUNGEON_COUNTER_DEFAULTS: dict[str, int] = {
+    "Eastern Palace - Prize": 6,
+    "Desert Palace - Prize": 6,
+    "Tower of Hera - Prize": 6,
+    "Palace of Darkness - Prize": 14,
+    "Swamp Palace - Prize": 10,
+    "Skull Woods - Prize": 8,
+    "Thieves' Town - Prize": 8,
+    "Ice Palace - Prize": 8,
+    "Misery Mire - Prize": 8,
+    "Turtle Rock - Prize": 12,
+}
 
 import io
 import json
@@ -1037,6 +1061,11 @@ def patch_rom(multiworld: MultiWorld, rom: TokenRom, player: int):
         rom.write_byte(0x118B6A, gt_bigkey_top)
         rom.write_byte(0x118B88, gt_bigkey_bottom)
 
+    if local_world.options.boss_prize_shuffle:
+        credits_total += len(boss_prize_location_table)
+        for location_name in boss_prize_location_table:
+            counter_address = BOSS_PRIZE_DUNGEON_COUNTER_ADDRESSES[location_name]
+            rom.write_byte(counter_address, BOSS_PRIZE_DUNGEON_COUNTER_DEFAULTS[location_name] + 1)
 
     # collection rate address: 238C37
     first_top, first_bot = credits_digit((credits_total / 100) % 10)
