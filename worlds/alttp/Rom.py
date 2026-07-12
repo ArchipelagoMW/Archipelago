@@ -2382,6 +2382,11 @@ def write_string_to_rom(rom: TokenRom, target: str, string: str):
     rom.write_bytes(address, MultiByteTextMapper.convert(string, maxbytes))
 
 
+def find_item_hint_location(multiworld: MultiWorld, item_name: str, player: int) -> Optional[Location]:
+    locations = multiworld.find_item_locations(item_name, player)
+    return locations[0] if locations else None
+
+
 def write_strings(rom: TokenRom, multiworld: MultiWorld, player: int):
     from . import ALTTPWorld
     local_random = multiworld.worlds[player].random
@@ -2413,6 +2418,10 @@ def write_strings(rom: TokenRom, multiworld: MultiWorld, player: int):
             else:
                 hint += f" for {multiworld.player_name[dest.player]}"
         return hint
+
+    def clear_hint_text(dest) -> str:
+        text = hint_text(dest)
+        return text[3:] if text.startswith("in ") else text
 
     if multiworld.worlds[player].options.scams.gives_king_zora_hint:
         # Zora hint
@@ -2626,13 +2635,29 @@ def write_strings(rom: TokenRom, multiworld: MultiWorld, player: int):
             silverarrow_hint = (' %s?' % hint_text(bow_loc).replace('Ganon\'s', 'my'))
             tt[target] = 'Did you find the silver arrows%s' % silverarrow_hint
 
-    crystal5 = multiworld.find_item('Crystal (Ice Palace)', player)
-    crystal6 = multiworld.find_item('Crystal (Misery Mire)', player)
-    tt['bomb_shop'] = 'Big Bomb?\nMy supply is blocked until you clear %s and %s.' % (
-        crystal5.hint_text, crystal6.hint_text)
+    bomb_shop_crystal_locations = [
+        find_item_hint_location(multiworld, 'Crystal (Ice Palace)', player),
+        find_item_hint_location(multiworld, 'Crystal (Misery Mire)', player),
+    ]
+    bomb_shop_crystal_locations = [location for location in bomb_shop_crystal_locations if location]
+    if len(bomb_shop_crystal_locations) == 2:
+        if w.options.boss_prize_shuffle:
+            tt['bomb_shop'] = 'Big Bomb?\nMy supply is sealed until the crystals are found %s and %s.' % (
+                hint_text(bomb_shop_crystal_locations[0]), hint_text(bomb_shop_crystal_locations[1]))
+        else:
+            tt['bomb_shop'] = 'Big Bomb?\nMy supply is blocked until you clear %s and %s.' % (
+                clear_hint_text(bomb_shop_crystal_locations[0]), clear_hint_text(bomb_shop_crystal_locations[1]))
+    elif bomb_shop_crystal_locations:
+        if w.options.boss_prize_shuffle:
+            tt['bomb_shop'] = 'Big Bomb?\nMy supply is sealed until a crystal is found %s.' % (
+                hint_text(bomb_shop_crystal_locations[0]))
+        else:
+            tt['bomb_shop'] = 'Big Bomb?\nMy supply is blocked until you clear %s.' % (
+                clear_hint_text(bomb_shop_crystal_locations[0]))
 
-    courage_pendant = multiworld.find_item('Pendant of Courage', player)
-    tt['sahasrahla_bring_courage'] = 'I lost my family heirloom in %s' % courage_pendant.hint_text
+    courage_pendant = find_item_hint_location(multiworld, 'Pendant of Courage', player)
+    if courage_pendant:
+        tt['sahasrahla_bring_courage'] = 'I lost my family heirloom %s' % hint_text(courage_pendant)
 
     if multiworld.worlds[player].options.crystals_needed_for_gt == 1:
         tt['sign_ganons_tower'] = 'You need a crystal to enter.'
