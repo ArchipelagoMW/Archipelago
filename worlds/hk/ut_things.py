@@ -5,10 +5,14 @@ from NetUtils import JSONMessagePart
 
 from .classes import HKClause
 from .options import ShuffleEntrancesMode
-from .parse_data import structure_transition_to_region_map
+from .parse_data import structure_transition_to_region_map, trando_transitions
 
 if TYPE_CHECKING:
     from . import HKWorld
+
+
+ONE_WAY_OUT = [name for name, e in trando_transitions.items() if e["sides"] == "OneWayOut"]
+
 
 def reconnect_found_entrances(self: "HKWorld", found_key: str, data_storage_value: dict[str, bool]):
     if not data_storage_value:
@@ -26,6 +30,8 @@ def reconnect_found_entrances(self: "HKWorld", found_key: str, data_storage_valu
             exit_name = exits[0].name
             self._stateless_connect_one_way(entrance, exits[0])
             if self.options.ShuffleEntrancesMode != ShuffleEntrancesMode.option_decoupled:
+                if exit_name in ONE_WAY_OUT:
+                    continue
                 reverse_entrance = self.get_entrance(exit_name)
                 if reverse_entrance.connected_region is None:
                     assert entrance.parent_region
