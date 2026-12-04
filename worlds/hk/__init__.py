@@ -753,7 +753,8 @@ class HKWorld(RandomizerCoreWorld):
                     self.item_class(item, ItemClassification.progression, item_id, self.player)
                 )
                 loc.show_in_spoiler = False
-            loc.costs = {i["term"]: i["amount"] for i in costs}
+            if costs:
+                loc.costs = {i["term"]: i["amount"] for i in costs}
             return loc
 
         for option, option_data in options_pool_mappings.items():
