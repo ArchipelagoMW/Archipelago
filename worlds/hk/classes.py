@@ -89,7 +89,7 @@ def cacheless_hk_access_rule(spot: Location | Entrance, state: CollectionState) 
         # check regions first when evaluating locations because cache should be set by now
         for region in clause.hk_region_requirements:
             if not state.can_reach_region(region, spot.player):
-                return False
+                continue
         if state.has_all_counts(clause.hk_item_requirements, spot.player):
             if not state._hk_per_player_resource_states[spot.player][spot.parent_region.name]:
                 # cutout for er for when test_speculative_connection adds it to the graph without a can_reach
