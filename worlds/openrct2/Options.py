@@ -877,7 +877,7 @@ class ConstructionRightsPrice(Range):
     rich_text_doc = True
 
 class LandDiscounts(Range):
-    """Adds Land Discounts to the pool. 0 means no discounts will be included in the pool. More discounts will make individual discounts easier to find, but less effective. Monopoly mode will raise the minimum to 20."""
+    """Adds Land Discounts to the pool. Having 100% of these means land costs $0. 0 means no discounts will be included in the pool and land will stay a constant value. More discounts will make individual discounts easier to find, but less effective. Monopoly mode will raise the minimum to 20."""
     display_name = "Land Discounts"
     range_start = 0
     range_end = 50
@@ -885,7 +885,7 @@ class LandDiscounts(Range):
     rich_text_doc = True
 
 class ConstructionRightsDiscounts(Range):
-    """Adds Construction Rights Discounts to the pool. 0 means no discounts will be included in the pool. More discounts will make individual discounts easier to find, but less effective. Monopoly mode will raise the minimum to 20."""
+    """Adds Construction Rights Discounts to the pool. Having 100% of these means construction rights cost $0. 0 means no discounts will be included in the pool and construction rights will stay a constant value. More discounts will make individual discounts easier to find, but less effective. Monopoly mode will raise the minimum to 20."""
     display_name = "Construction Rights Discounts"
     range_start = 0
     range_end = 50

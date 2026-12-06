@@ -57,10 +57,15 @@ def set_openRCT2_items(options: Options.openRCT2Options, random: Random) -> tupl
         openRCT2_items.append("Construction Rights Discount")
 
     if options.monopoly_mode.value: #Need at least 20 for Monopoly mode.
-        while openRCT2_items.count("Land Discount") < 20:
-            openRCT2_items.append("Land Discount")
-        while openRCT2_items.count("Construction Rights Discount") < 20:
-            openRCT2_items.append("Construction Rights Discount")
+        if options.land_discounts.value < 20:
+            options.land_discounts.value = 20 #This will be sent to the game for internal tracking
+            while openRCT2_items.count("Land Discount") < 20:
+                openRCT2_items.append("Land Discount")
+        if options.construction_rights_discounts.value < 20:
+            options.construction_rights_discounts.value = 20 #This will be sent to the game for internal tracking
+            while openRCT2_items.count("Construction Rights Discount") < 20:
+                openRCT2_items.append("Construction Rights Discount")
+        
                       
     if options.include_gamespeed_items.value:
         for each in range(4):
