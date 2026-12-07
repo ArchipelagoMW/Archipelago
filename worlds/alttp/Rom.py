@@ -5,7 +5,7 @@ import settings
 import worlds.Files
 
 LTTPJPN10HASH: str = "03a63945398191337e896e5771f77173"
-RANDOMIZERBASEHASH: str = "8704fb9b9fa4fad52d4d2f9a95fb5360"
+RANDOMIZERBASEHASH: str = "60e5e73577b95984ee66f38b4b1a5d08"
 ROM_PLAYER_LIMIT: int = 255
 VANILLA_DIG_PRIZES = bytes((
     0xB2, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8,
@@ -51,6 +51,7 @@ import json
 import hashlib
 import logging
 import os
+import pkgutil
 import random
 import struct
 import threading
@@ -3251,8 +3252,9 @@ class LttPDeltaPatch(worlds.Files.APProcedurePatch, worlds.Files.APTokenMixin):
     def write_contents(self, opened_zipfile) -> None:
         self.procedure = self.get_procedure()
         if "basepatch.bsdiff4" not in self.files:
-            with open(local_path("data", "basepatch.bsdiff4"), "rb") as basepatch_file:
-                basepatch = basepatch_file.read()
+            basepatch = pkgutil.get_data(__name__, "basepatch.bsdiff4")
+            if basepatch is None:
+                raise FileNotFoundError("Could not load ALttP basepatch.bsdiff4")
             self.write_file("basepatch.bsdiff4", basepatch)
 
         token_data = self.get_token_binary()
