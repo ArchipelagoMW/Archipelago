@@ -156,10 +156,13 @@ def _install_apworld(apworld_src: str = "") -> Optional[tuple[pathlib.Path, path
 
     # TODO: run generic test suite over the apworld.
 
-    target = pathlib.Path(worlds.user_folder) / apworld_path.name
     import shutil
     # Try creating world source before moving for validation, and then set path to new location if successful
     world_source = worlds.WorldSource(apworld_src, is_zip=True, relative=False)
+
+    assert world_source.module_name, "Couldn't get module name from installed world"
+    target = pathlib.Path(worlds.user_folder) / f"{world_source.module_name}.apworld"
+    world_source.path = str(target)
 
     # If a module with this name is already loaded, then we can't load it now.
     # TODO: We need to be able to unload a world module,
@@ -173,7 +176,6 @@ def _install_apworld(apworld_src: str = "") -> Optional[tuple[pathlib.Path, path
 
     bisect.insort(worlds.world_sources, world_source)
     shutil.copyfile(apworld_path, target)
-    world_source.path = str(apworld_path)
 
     if found_already_loaded and is_kivy_running():
         raise Exception(f"Installed APWorld successfully, but '{world_source.name}' is already loaded, "
