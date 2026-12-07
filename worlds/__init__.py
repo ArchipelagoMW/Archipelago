@@ -54,6 +54,7 @@ class WorldSource:
     relative: bool = True  # relative to regular world import folder
     time_taken: float = -1.0
     manifest: dict[str, Any] = dataclasses.field(default_factory=dict)
+    module_name: str | None = None  # only defined when is_zip=True
 
     @property
     def game(self) -> str | None:
@@ -103,6 +104,8 @@ class WorldSource:
                 manifest.pop("version", None)
                 manifest.pop("compatible_version", None)
                 self.manifest = manifest
+            finally:
+                self.module_name = apworld.module_name
         else:
             if not (
                 os.path.isfile(os.path.join(self.resolved_path, "__init__.py"))
