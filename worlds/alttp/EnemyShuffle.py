@@ -699,9 +699,6 @@ def _restore_skipped_room_sprite_groups(
     sprite_groups: dict[int, DungeonSpriteGroup],
     original_sprite_groups: dict[int, tuple[int, int, int, int]],
 ) -> None:
-    if world.options.mode != "standard":
-        return
-
     skipped_group_ids = {
         room.graphics_block_id + 0x40
         for room in dungeon_rooms.values()
@@ -1393,11 +1390,15 @@ def _randomize_dungeon_rooms(
     )
     randomized_rooms: dict[int, RandomizedDungeonEnemyRoom] = {}
 
+    fixed_room_ids = {
+        room.room_id for room in dungeon_rooms.values()
+        if not _get_randomizable_sprites_in_room(state, room)
+    }
     # Restore groups before assigning rooms: several rooms can share one group.
     while True:
         restored = False
         for room in dungeon_rooms.values():
-            if get_possible_dungeon_sprite_groups(state, room):
+            if room.room_id not in fixed_room_ids and get_possible_dungeon_sprite_groups(state, room):
                 continue
             group_id = room.graphics_block_id + 0x40
             group = sprite_groups[group_id]
@@ -1410,7 +1411,7 @@ def _randomize_dungeon_rooms(
 
     for room_id in sorted(dungeon_rooms):
         room = dungeon_rooms[room_id]
-        skip_randomization = room.do_not_randomize or (
+        skip_randomization = room.room_id in fixed_room_ids or room.do_not_randomize or (
             world.options.mode == "standard" and room.no_special_enemies_standard
         )
 
@@ -1741,7 +1742,11 @@ def _validate_dungeon_room(
     if selected_group is None:
         raise ValueError(f"Enemy shuffle produced unknown dungeon sprite group {randomized_room.graphics_block_id} for room {room.room_id}")
 
-    skipped = room.do_not_randomize or (is_standard_mode and room.no_special_enemies_standard)
+    skipped = (
+        room.do_not_randomize
+        or (is_standard_mode and room.no_special_enemies_standard)
+        or not _get_randomizable_sprites_in_room(state, room)
+    )
     if skipped and randomized_room.graphics_block_id != room.graphics_block_id:
         raise ValueError(f"Enemy shuffle changed skipped room {room.room_id} graphics block")
 
