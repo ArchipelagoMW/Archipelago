@@ -772,6 +772,7 @@ class ALTTPOptions(PerGameCommonOptions):
     key_drop_shuffle: key_drop_shuffle
     compass_shuffle: compass_shuffle
     map_shuffle: map_shuffle
+    boss_prize_shuffle: BossPrizeShuffle
     restrict_dungeon_item_on_boss: RestrictBossItem
     item_pool: ItemPool
     item_functionality: ItemFunctionality
@@ -799,7 +800,6 @@ class ALTTPOptions(PerGameCommonOptions):
     shuffle_capacity_upgrades: ShuffleCapacityUpgrades
     bombless_start: BomblessStart
     shuffle_prizes: ShufflePrizes
-    boss_prize_shuffle: BossPrizeShuffle
     tile_shuffle: TileShuffle
     misery_mire_medallion: MiseryMireMedallion
     turtle_rock_medallion: TurtleRockMedallion
