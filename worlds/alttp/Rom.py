@@ -1660,7 +1660,9 @@ def patch_rom(multiworld: MultiWorld, rom: TokenRom, player: int):
         rom.write_byte(0x18003E, 0x03)  # make ganon invincible until all crystals and aga 2 are collected
 
     rom.write_byte(0x18005E, local_world.options.crystals_needed_for_gt)
-    rom.write_byte(0x18005F, local_world.options.crystals_needed_for_ganon)
+    # Goal mode 2 uses this byte as a dungeon-clear count, not a crystal count.
+    rom.write_byte(0x18005F, 12 if local_world.options.goal == 'bosses'
+                   else local_world.options.crystals_needed_for_ganon)
 
     # Bitfield - enable text box to show with free roaming items
     #
@@ -1745,7 +1747,7 @@ def patch_rom(multiworld: MultiWorld, rom: TokenRom, player: int):
     rom.write_byte(0xEFD95, digging_game_rng)
     rom.write_byte(0x1800A3, 0x01)  # enable correct world setting behaviour after agahnim kills
     rom.write_byte(0x1800A4, 0x01 if local_world.options.glitches_required != 'no_logic' else 0x00)  # enable POD EG fix
-    rom.write_byte(0x186383, 0x01 if local_world.options.glitches_required == 'no_logic' else 0x00)  # disable glitching to Triforce from Ganons Room
+    rom.write_byte(0x186383, 0x01 if local_world.options.glitches_required == 'no_logic' else 0x00)  # allow the Triforce doorway bypass
     rom.write_byte(0x180042, 0x01 if local_world.save_and_quit_from_boss else 0x00)  # Allow Save and Quit after boss kill
 
     # remove shield from uncle
