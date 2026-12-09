@@ -72,6 +72,7 @@ POT_ITEM_ADDRESSES = {
     135: 0xE280,
     139: 0xE288,
     140: 0xE293,
+    141: 0xE2AA,
     145: 0xE2BD,
     150: 0xE2CD,
     155: 0xE2E3,
@@ -202,12 +203,29 @@ def get_unique_pot_item_position(
     return positions[0]
 
 
+def get_vanilla_pot_items(room_id: int) -> tuple[FilledPot, ...]:
+    return tuple(
+        FilledPot(pot.x, pot.y, pot.item)
+        for room in POT_ROOMS
+        if room.room_id == room_id
+        for pot in room.pots
+        if pot.item is not None
+    )
+
+
+def get_vanilla_pot_item(room_id: int, x: int, y: int) -> int | None:
+    for pot in get_vanilla_pot_items(room_id):
+        if pot.x == x and pot.y == y:
+            return pot.item
+    return None
+
+
 def _load_pot_room_data() -> tuple[PotRoomData, ...]:
     return tuple(
         PotRoomData(
             room_id=room.room_id,
             pots=tuple(PotData(x=pot.x, y=pot.y, reserved=pot.reserved) for pot in room.pots),
-            items=room.items,
+            items=tuple(pot.item for pot in room.pots if pot.item is not None),
         )
         for room in POT_ROOMS
     )
