@@ -2625,10 +2625,10 @@ def get_in_game_hint_data(multiworld: MultiWorld, player: int):
     track_item_hint("tablet_ether_book", [multiworld.get_location("Ether Tablet", player)])
     track_item_hint("tablet_bombos_book", [multiworld.get_location("Bombos Tablet", player)])
     track_item_hint("bomb_shop", [
-        multiworld.find_item("Crystal (Ice Palace)", player),
-        multiworld.find_item("Crystal (Misery Mire)", player),
+        multiworld.find_item("Crystal 5", player),
+        multiworld.find_item("Crystal 6", player),
     ])
-    track_item_hint("sahasrahla_bring_courage", [multiworld.find_item("Pendant of Courage", player)])
+    track_item_hint("sahasrahla_bring_courage", [multiworld.find_item("Green Pendant", player)])
 
     hint_entries = []
     for flag, (text_key, locations) in enumerate(item_hint_locations_by_text.items()):
