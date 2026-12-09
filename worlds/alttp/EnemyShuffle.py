@@ -292,6 +292,7 @@ def generate_enemy_shuffle_state(world: "ALTTPWorld") -> EnemyShuffleState:
         dungeon_rooms,
         sprite_groups,
         sprite_requirements,
+        original_sprite_groups,
     )
     _setup_required_overworld_groups(sprite_groups, overworld_metadata["forced_group_requirements"])
     _randomize_overworld_groups(world, sprite_groups)
@@ -704,7 +705,7 @@ def _restore_skipped_room_sprite_groups(
     skipped_group_ids = {
         room.graphics_block_id + 0x40
         for room in dungeon_rooms.values()
-        if room.no_special_enemies_standard
+        if room.do_not_randomize or (world.options.mode == "standard" and room.no_special_enemies_standard)
     }
     for group_id in skipped_group_ids:
         group = sprite_groups.get(group_id)
@@ -1370,6 +1371,7 @@ def _randomize_dungeon_rooms(
     dungeon_rooms: dict[int, DungeonEnemyRoom],
     sprite_groups: dict[int, DungeonSpriteGroup],
     sprite_requirements: tuple[EnemySpriteRequirement, ...],
+    original_sprite_groups: dict[int, tuple[int, int, int, int]],
 ) -> dict[int, RandomizedDungeonEnemyRoom]:
     state = EnemyShuffleState(
         dungeon_rooms=dungeon_rooms,
@@ -1391,6 +1393,21 @@ def _randomize_dungeon_rooms(
     )
     randomized_rooms: dict[int, RandomizedDungeonEnemyRoom] = {}
 
+    # Restore groups before assigning rooms: several rooms can share one group.
+    while True:
+        restored = False
+        for room in dungeon_rooms.values():
+            if get_possible_dungeon_sprite_groups(state, room):
+                continue
+            group_id = room.graphics_block_id + 0x40
+            group = sprite_groups[group_id]
+            original = original_sprite_groups[group_id]
+            if (group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3) != original:
+                group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3 = original
+                restored = True
+        if not restored:
+            break
+
     for room_id in sorted(dungeon_rooms):
         room = dungeon_rooms[room_id]
         skip_randomization = room.do_not_randomize or (
@@ -1402,6 +1419,8 @@ def _randomize_dungeon_rooms(
             possible_groups = get_possible_dungeon_sprite_groups(state, room)
             if possible_groups:
                 selected_group = world.random.choice(possible_groups)
+            else:
+                skip_randomization = True
 
         if selected_group is None:
             selected_group = sprite_groups[room.graphics_block_id + 0x40]
