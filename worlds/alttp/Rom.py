@@ -100,7 +100,7 @@ from .Text import KingsReturn_texts, Sanctuary_texts, Kakariko_texts, Blacksmith
     SickKid_texts, FluteBoy_texts, Zora_texts, MagicShop_texts, Sahasrahla_names
 from .Items import item_table, item_name_groups, progression_items
 from .EntranceShuffle import door_addresses
-from .Graphics import patch_boss_prize_crystal_sprite
+from .Graphics import patch_boss_prize_crystal_sprite_data
 from .Options import small_key_shuffle
 
 if TYPE_CHECKING:
@@ -963,7 +963,7 @@ def patch_rom(multiworld: MultiWorld, rom: TokenRom, player: int):
 
     rom.write_byte(0x18018E, 0x01 if local_world.options.boss_prize_shuffle else 0x00)
     if local_world.options.boss_prize_shuffle:
-        patch_boss_prize_crystal_sprite(rom)
+        rom.token_patch.add_boss_prize_crystal_sprite_patch()
 
     if local_world.options.map_shuffle:
         rom.write_byte(0x155C9, local_random.choice([0x11, 0x16]))  # Randomize GT music too with map shuffle
