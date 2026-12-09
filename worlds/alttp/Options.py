@@ -767,12 +767,12 @@ class ALTTPOptions(PerGameCommonOptions):
     triforce_pieces_extra: TriforcePiecesExtra
     entrance_shuffle: EntranceShuffle
     entrance_shuffle_seed: EntranceShuffleSeed
+    boss_prize_shuffle: BossPrizeShuffle
     big_key_shuffle: big_key_shuffle
     small_key_shuffle: small_key_shuffle
     key_drop_shuffle: key_drop_shuffle
     compass_shuffle: compass_shuffle
     map_shuffle: map_shuffle
-    boss_prize_shuffle: BossPrizeShuffle
     restrict_dungeon_item_on_boss: RestrictBossItem
     item_pool: ItemPool
     item_functionality: ItemFunctionality
