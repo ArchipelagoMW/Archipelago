@@ -124,10 +124,6 @@ class LttPPatchExtensions(worlds.Files.APPatchExtension):
         return worlds.Files.APPatchExtension.apply_tokens(TokenData(), rom, token_file)
 
     @staticmethod
-    def apply_boss_prize_crystal_sprite(_: worlds.Files.APProcedurePatch, rom: bytes) -> bytes:
-        return patch_boss_prize_crystal_sprite_data(rom)
-
-    @staticmethod
     def apply_ap_sprites(caller: worlds.Files.APProcedurePatch, rom: bytes, sprites_file: str) -> bytes:
         rom_data = bytearray(rom)
         base_sprite_data = bytes(
@@ -3156,7 +3152,6 @@ class LttPDeltaPatch(worlds.Files.APProcedurePatch, worlds.Files.APTokenMixin):
         super().__init__(*args, **kwargs)
         self.encrypt_token_file = False
         self.token_file_key: Optional[bytes] = None
-        self.patch_boss_prize_crystal_sprite = False
         self.ap_sprite_patches: list[dict[str, str | int | bool | None]] = []
         self.ap_sprite_files: dict[str, bytes] = {}
         self.boss_shuffle_patch: Optional[dict[str, object]] = None
@@ -3166,9 +3161,6 @@ class LttPDeltaPatch(worlds.Files.APProcedurePatch, worlds.Files.APTokenMixin):
     @classmethod
     def get_source_data(cls) -> bytes:
         return get_base_rom_bytes()
-
-    def add_boss_prize_crystal_sprite_patch(self) -> None:
-        self.patch_boss_prize_crystal_sprite = True
 
     def add_ap_sprite_patch(self, patch_data: bytes, *, primary: bool, slot: Optional[int]) -> None:
         h = hashlib.md5()
@@ -3238,8 +3230,6 @@ class LttPDeltaPatch(worlds.Files.APProcedurePatch, worlds.Files.APTokenMixin):
             procedure.append(("apply_boss_shuffle", ["boss_shuffle.json"]))
         if self.z3pr_palette_patches:
             procedure.append(("apply_z3pr_palettes", ["z3pr_palettes.json"]))
-        if self.patch_boss_prize_crystal_sprite:
-            procedure.append(("apply_boss_prize_crystal_sprite", []))
         if self.race_rom_key is not None:
             procedure.append(("apply_race_rom_encryption", ["race_rom_key.bin"]))
         procedure.append(("calc_snes_crc", []))
