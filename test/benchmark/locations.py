@@ -18,8 +18,10 @@ def run_locations_benchmark(freeze_gc: bool = True) -> None:
 
     from Utils import init_logging
     from BaseClasses import MultiWorld, CollectionState, Location
-    from worlds import AutoWorld
+    from worlds import AutoWorld, load_world_sources
     from worlds.AutoWorld import call_all
+
+    load_world_sources()
 
     init_logging("Benchmark Runner")
     logger = logging.getLogger("Benchmark")
