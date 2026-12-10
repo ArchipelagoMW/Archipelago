@@ -110,7 +110,7 @@ class AutoWorldRegister(type):
                 {AutoWorldRegister.world_types[dct["game"]].__file__} when attempting to register from
                 {new_class.__file__}.""")
             AutoWorldRegister.world_types[dct["game"]] = new_class
-            if _requested_worlds and parents[0].name in _requested_worlds:
+            if not _requested_worlds or parents[0].name in _requested_worlds:
                 AutoWorldRegister.testable_worlds[dct["game"]] = new_class
             network_data_package["games"][dct["game"]] = new_class.get_data_package_data()
         if ".apworld" in new_class.__file__:
