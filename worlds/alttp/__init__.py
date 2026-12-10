@@ -667,6 +667,8 @@ class ALTTPWorld(World):
         if rom_name:
             new_name = base64.b64encode(bytes(self.rom_name)).decode()
             multidata["connect_names"][new_name] = multidata["connect_names"][self.multiworld.player_name[self.player]]
+            if not self.multiworld.is_race and self.in_game_hint_data:
+                multidata["slot_data"][self.player]["alttp_hint_texts"] = self.in_game_hint_data["hints"]
 
     def create_item(self, name: str) -> Item:
         return ALttPItem(name, self.player, **item_init_table[name])
