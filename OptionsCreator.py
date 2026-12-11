@@ -225,9 +225,7 @@ class VisualListSetCounter(MDDialog):
             self.dropdown.items.clear()
 
             def on_press(txt):
-                split_text = MarkupLabel(text=txt, markup=True).markup
-                self.input.set_text(self.input, "".join(text_frag for text_frag in split_text
-                                                        if not text_frag.startswith("[")))
+                self.input.set_text(self.input, txt)
                 self.input.focus = True
                 self.dropdown.dismiss()
 
@@ -238,11 +236,13 @@ class VisualListSetCounter(MDDialog):
                 except ValueError:
                     pass  # substring not found
                 else:
-                    text = escape_markup(item_name)
-                    text = text[:index] + "[b]" + text[index:index + len(value)] + "[/b]" + text[index + len(value):]
+                    prefix = escape_markup(item_name[:index])
+                    matching = escape_markup(item_name[index:index + len(value)])
+                    postfix = escape_markup(item_name[index + len(value):])
+                    text = f"{prefix}[b]{matching}[/b]{postfix}"
                     self.dropdown.items.append({
                         "text": text,
-                        "on_release": lambda txt=text: on_press(txt),
+                        "on_release": lambda txt=item_name: on_press(txt),
                         "markup": True
                     })
             if not self.dropdown.parent:
