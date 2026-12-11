@@ -7,7 +7,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Set, FrozenSet, Tuple, Union, List, Any, Optional
 
-import orjson
+import queson
 
 import Utils
 from . import Options
@@ -19,7 +19,7 @@ pool = ThreadPoolExecutor(1)
 
 # Factorio technologies are imported from a .json document in /data
 def load_json_data(data_name: str) -> Union[List[str], Dict[str, Any]]:
-    return orjson.loads(pkgutil.get_data(__name__, "data/" + data_name + ".json"))
+    return queson.loads(pkgutil.get_data(__name__, "data/" + data_name + ".json"))
 
 
 techs_future = pool.submit(load_json_data, "techs")
