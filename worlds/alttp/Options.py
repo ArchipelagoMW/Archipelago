@@ -297,6 +297,11 @@ class ShufflePrizes(Choice):
     option_both = 3
 
 
+class BossPrizeShuffle(Toggle):
+    """Shuffle dungeon prizes into the regular item pool and allow any item on boss prize locations."""
+    display_name = "Boss Prize Shuffle"
+
+
 class Medallion(Choice):
     default = "random"
     option_ether = 0
@@ -762,6 +767,7 @@ class ALTTPOptions(PerGameCommonOptions):
     triforce_pieces_extra: TriforcePiecesExtra
     entrance_shuffle: EntranceShuffle
     entrance_shuffle_seed: EntranceShuffleSeed
+    boss_prize_shuffle: BossPrizeShuffle
     big_key_shuffle: big_key_shuffle
     small_key_shuffle: small_key_shuffle
     key_drop_shuffle: key_drop_shuffle
