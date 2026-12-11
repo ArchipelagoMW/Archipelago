@@ -5,8 +5,49 @@ import settings
 import worlds.Files
 
 LTTPJPN10HASH: str = "03a63945398191337e896e5771f77173"
-RANDOMIZERBASEHASH: str = "8704fb9b9fa4fad52d4d2f9a95fb5360"
+RANDOMIZERBASEHASH: str = "6e59ca69ca759612491500c2f34afa28"
 ROM_PLAYER_LIMIT: int = 255
+VANILLA_DIG_PRIZES = bytes((
+    0xB2, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8, 0xD8,
+    0xD8, 0xD9, 0xD9, 0xD9, 0xD9, 0xD9, 0xDA, 0xDA,
+    0xDA, 0xDA, 0xDA, 0xDB, 0xDB, 0xDB, 0xDB, 0xDB,
+    0xDC, 0xDC, 0xDC, 0xDC, 0xDC, 0xDD, 0xDD, 0xDD,
+    0xDD, 0xDD, 0xDE, 0xDE, 0xDE, 0xDE, 0xDE, 0xDF,
+    0xDF, 0xDF, 0xDF, 0xDF, 0xE0, 0xE0, 0xE0, 0xE0,
+    0xE0, 0xE1, 0xE1, 0xE1, 0xE1, 0xE1, 0xE2, 0xE2,
+    0xE2, 0xE2, 0xE2, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3,
+))
+VANILLA_ENEMY_PRIZES = bytes((
+    0xD8, 0xD8, 0xD8, 0xD8, 0xD9, 0xD8, 0xD8, 0xD9,
+    0xDA, 0xD9, 0xDA, 0xDB, 0xDA, 0xD9, 0xDA, 0xDA,
+    0xE0, 0xDF, 0xDF, 0xDA, 0xE0, 0xDF, 0xD8, 0xDF,
+    0xDC, 0xDC, 0xDC, 0xDD, 0xDC, 0xDC, 0xDE, 0xDC,
+    0xE1, 0xD8, 0xE1, 0xE2, 0xE1, 0xD8, 0xE1, 0xE2,
+    0xDF, 0xD9, 0xD8, 0xE1, 0xDF, 0xDC, 0xD9, 0xD8,
+    0xD8, 0xE3, 0xE0, 0xDB, 0xDE, 0xD8, 0xDB, 0xE2,
+))
+VANILLA_SINGLE_PRIZES = {
+    0xEFBD4: 0xD9,
+    0xEFBD5: 0xDA,
+    0xEFBD6: 0xDB,
+    0x329C8: 0xD9,
+    0x329C4: 0xDB,
+    0x37993: 0xD9,
+    0xE82CC: 0xDB,
+}
+VANILLA_BONK_PRIZES = bytes((
+    0x79, 0xE3, 0x79, 0xAC, 0xAC, 0xE0, 0xDC, 0xAC,
+    0xE3, 0xE3, 0xDA, 0xE3, 0xDA, 0x43, 0xAC, 0xAC,
+    0xE3, 0xD8, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3,
+    0xDC, 0xDB, 0xE3, 0xDA, 0x79, 0x79, 0xE3, 0xE3,
+    0xDA, 0x79, 0xAC, 0xAC, 0x79, 0xE3, 0x79, 0xAC,
+    0xAC, 0xE0, 0xDC, 0xE3, 0x79, 0xDE, 0xE3, 0xAC,
+    0xDB, 0x79, 0xE3, 0x45, 0xAC, 0x79, 0xE3, 0xDB,
+    0xDB, 0xE3, 0xE3, 0x79, 0xD8, 0xDD,
+))
+HINT_READ_TABLE_ADDRESS: int = 0x1863B0
+HINT_READ_TABLE_SIZE: int = 0x100
+HINT_READ_FLAGS_SIZE: int = 13
 
 import io
 import json
@@ -52,113 +93,193 @@ try:
 except:
     xxtea = None
 
-class LocalRom:
 
-    def __init__(self, file, patch=True, vanillaRom=None, name=None, hash=None):
-        self.name = name
-        self.hash = hash
-        self.orig_buffer = None
+def _require_xxtea():
+    global xxtea
+    if xxtea is None:
+        import xxtea
+    return xxtea
 
-        with open(file, 'rb') as stream:
-            self.buffer = read_snes_rom(stream)
-        if patch:
-            self.patch_base_rom()
-            self.orig_buffer = self.buffer.copy()
-        if vanillaRom:
-            with open(vanillaRom, 'rb') as vanillaStream:
-                self.orig_buffer = read_snes_rom(vanillaStream)
 
-    def read_byte(self, address: int) -> int:
-        return self.buffer[address]
+def _require_z3pr():
+    global z3pr, build_offset_collections
+    if z3pr is None:
+        from maseya import z3pr as z3pr_module
+        from maseya.z3pr.palette_randomizer import build_offset_collections as build_offset_collections_function
+        z3pr = z3pr_module
+        build_offset_collections = build_offset_collections_function
+    return z3pr, build_offset_collections
 
-    def read_bytes(self, startaddress: int, length: int) -> bytearray:
-        return self.buffer[startaddress:startaddress + length]
 
-    def write_byte(self, address: int, value: int):
-        self.buffer[address] = value
+class LttPPatchExtensions(worlds.Files.APPatchExtension):
+    game = "A Link to the Past"
 
-    def write_bytes(self, startaddress: int, values: Collection[SupportsIndex]) -> None:
-        self.buffer[startaddress:startaddress + len(values)] = values
+    @staticmethod
+    def apply_encrypted_tokens(caller: worlds.Files.APProcedurePatch, rom: bytes, token_file: str,
+                               key_file: str) -> bytes:
+        token_data = _require_xxtea().decrypt(caller.get_file(token_file), caller.get_file(key_file))
 
-    def encrypt_range(self, startaddress: int, length: int, key: bytes):
-        for i in range(0, length, 8):
-            data = bytes(self.read_bytes(startaddress + i, 8))
-            data = xxtea.encrypt(data, key, padding=False)
-            self.write_bytes(startaddress + i, bytearray(data))
+        class TokenData:
+            def get_file(self, _: str) -> bytes:
+                return token_data
 
-    def encrypt(self, world, player):
-        global xxtea
-        if xxtea is None:
-            # cause crash to provide traceback
-            import xxtea
+        return worlds.Files.APPatchExtension.apply_tokens(TokenData(), rom, token_file)
 
-        local_random = world.worlds[player].random
-        key = bytes(local_random.getrandbits(8 * 16).to_bytes(16, 'big'))
-        self.write_bytes(0x1800B0, bytearray(key))
-        self.write_int16(0x180087, 1)
+    @staticmethod
+    def apply_ap_sprites(caller: worlds.Files.APProcedurePatch, rom: bytes, sprites_file: str) -> bytes:
+        rom_data = bytearray(rom)
+        base_sprite_data = bytes(
+            rom_data[0x80000:0x87000]
+            + rom_data[0xDD308:0xDD380]
+            + rom_data[0xDEDF5:0xDEDF9]
+        )
+        for sprite_patch in json.loads(caller.get_file(sprites_file).decode("utf-8")):
+            sprite_data = bsdiff4.patch(base_sprite_data, caller.get_file(sprite_patch["file"]))
+            sprite = sprite_data[:Sprite.sprite_size]
+            palette = sprite_data[Sprite.sprite_size:Sprite.sprite_size + Sprite.palette_size]
+            glove_palette = sprite_data[Sprite.sprite_size + Sprite.palette_size:]
+
+            if sprite_patch["primary"]:
+                rom_data[0x80000:0x87000] = sprite
+                rom_data[0xDD308:0xDD380] = palette
+                rom_data[0xDEDF5:0xDEDF9] = glove_palette
+
+            slot = sprite_patch["slot"]
+            if slot is not None:
+                sprite_address = 0x300000 + (slot * 0x8000)
+                palette_address = 0x307000 + (slot * 0x8000)
+                glove_palette_address = 0x307078 + (slot * 0x8000)
+                rom_data[sprite_address:sprite_address + Sprite.sprite_size] = sprite
+                rom_data[palette_address:palette_address + Sprite.palette_size] = palette
+                rom_data[glove_palette_address:glove_palette_address + Sprite.glove_size] = glove_palette
+
+        return bytes(rom_data)
+
+    @staticmethod
+    def apply_boss_shuffle(caller: worlds.Files.APProcedurePatch, rom: bytes, boss_file: str) -> bytes:
+        from . import EnemizerPatches as enemizer_patches
+
+        patch_data = json.loads(caller.get_file(boss_file).decode("utf-8"))
+        mode = patch_data["mode"]
+
+        class Boss:
+            def __init__(self, enemizer_name: str) -> None:
+                self.enemizer_name = enemizer_name
+
+        class Dungeon:
+            def __init__(self, boss_name: str | None = None, bosses: dict[str, str] | None = None) -> None:
+                self.boss = Boss(boss_name) if boss_name is not None else None
+                self.bosses = {slot: Boss(name) for slot, name in (bosses or {}).items()}
+
+        class Options:
+            def __init__(self, mode: str) -> None:
+                self.mode = mode
+
+        class World:
+            def __init__(self, mode: str, dungeons: dict[str, Dungeon]) -> None:
+                self.options = Options(mode)
+                self.dungeons = dungeons
+
+        dungeons = {
+            dungeon_name: Dungeon(boss_name)
+            for dungeon_name, boss_name in patch_data["dungeons"].items()
+        }
+        gt_name = "Ganons Tower" if mode != "inverted" else "Inverted Ganons Tower"
+        dungeons[gt_name] = Dungeon(bosses=patch_data["gt_bosses"])
+
+        rom_data = ProcedureRom(rom)
+        enemizer_patches.patch_bosses(World(mode, dungeons), rom_data)
+        return rom_data.get_bytes()
+
+    @staticmethod
+    def apply_z3pr_palettes(caller: worlds.Files.APProcedurePatch, rom: bytes, palettes_file: str) -> bytes:
+        palette_randomizer, build_offsets = _require_z3pr()
+        rom_data = bytearray(rom)
+        palette_patches = json.loads(caller.get_file(palettes_file).decode("utf-8"))
+        ColorF = palette_randomizer.ColorF
+
+        for patch in palette_patches:
+            mode = patch["mode"]
+            if mode == "default":
+                continue
+            if mode in ("good", "random"):
+                mode = "maseya"
+
+            rng = random.Random(patch["seed"])
+
+            def next_color_generator():
+                while True:
+                    yield ColorF(rng.random(), rng.random(), rng.random())
+
+            data_dir = local_path("data") if is_frozen() else None
+            offsets_array = build_offsets({patch["option_name"]: True}, data_dir)
+            palette_randomizer.randomize(
+                rom_data, mode, offset_collections=offsets_array, random_colors=next_color_generator())
+
+        return bytes(rom_data)
+
+    @staticmethod
+    def apply_race_rom_encryption(caller: worlds.Files.APProcedurePatch, rom: bytes, key_file: str) -> bytes:
+        key = caller.get_file(key_file)
+        cryptography = _require_xxtea()
+        rom_data = ProcedureRom(rom)
+
+        rom_data.write_bytes(0x180213, [0x01, 0x00])
+        rom_data.write_bytes(0x1800B0, key)
+        rom_data.write_int16(0x180087, 1)
 
         itemtable = []
         locationtable = []
         itemplayertable = []
         for i in range(168):
-            itemtable.append(self.read_byte(0xE96E + (i * 3)))
-            itemplayertable.append(self.read_byte(0x186142 + (i * 3)))
-            locationtable.append(self.read_byte(0xe96C + (i * 3)))
-            locationtable.append(self.read_byte(0xe96D + (i * 3)))
-        self.write_bytes(0xE96C, locationtable)
-        self.write_bytes(0xE96C + 0x150, itemtable)
-        self.encrypt_range(0xE96C + 0x150, 168, key)
-        self.write_bytes(0x186140, [0] * 0x150)
-        self.write_bytes(0x186140 + 0x150, itemplayertable)
-        self.encrypt_range(0x186140 + 0x150, 168, key)
-        self.encrypt_range(0x186338, 56, key)
-        self.encrypt_range(0x180000, 32, key)
-        self.encrypt_range(0x180140, 32, key)
-        self.encrypt_range(0xEDA1, 8, key)
+            itemtable.append(rom_data.read_byte(0xE96E + (i * 3)))
+            itemplayertable.append(rom_data.read_byte(0x186142 + (i * 3)))
+            locationtable.append(rom_data.read_byte(0xE96C + (i * 3)))
+            locationtable.append(rom_data.read_byte(0xE96D + (i * 3)))
 
-    def write_to_file(self, file):
-        with open(file, 'wb') as outfile:
-            outfile.write(self.buffer)
+        rom_data.write_bytes(0xE96C, locationtable)
+        rom_data.write_bytes(0xE96C + 0x150, itemtable)
+        _encrypt_range(rom_data, 0xE96C + 0x150, 168, key, cryptography)
+        rom_data.write_bytes(0x186140, [0] * 0x150)
+        rom_data.write_bytes(0x186140 + 0x150, itemplayertable)
+        _encrypt_range(rom_data, 0x186140 + 0x150, 168, key, cryptography)
+        _encrypt_range(rom_data, 0x186338, 56, key, cryptography)
+        _encrypt_range(rom_data, 0x180000, 32, key, cryptography)
+        _encrypt_range(rom_data, 0x180140, 32, key, cryptography)
+        _encrypt_range(rom_data, 0xEDA1, 8, key, cryptography)
+        return rom_data.get_bytes()
 
-    def read_from_file(self, file):
-        with open(file, 'rb') as stream:
-            self.buffer = bytearray(stream.read())
 
-    @staticmethod
-    def verify(buffer, expected: str = RANDOMIZERBASEHASH) -> bool:
-        buffermd5 = hashlib.md5()
-        buffermd5.update(buffer)
-        return expected == buffermd5.hexdigest()
+def _encrypt_range(rom, startaddress: int, length: int, key: bytes, cryptography=None) -> None:
+    if cryptography is None:
+        cryptography = _require_xxtea()
+    for i in range(0, length, 8):
+        data = bytes(rom.read_byte(startaddress + i + offset) for offset in range(8))
+        data = cryptography.encrypt(data, key, padding=False)
+        rom.write_bytes(startaddress + i, bytearray(data))
 
-    def patch_base_rom(self):
-        if os.path.isfile(user_path('basepatch.sfc')):
-            with open(user_path('basepatch.sfc'), 'rb') as stream:
-                buffer = bytearray(stream.read())
 
-            if self.verify(buffer):
-                self.buffer = buffer
-                return
+class AdjusterRom:
+    def __init__(self, file: str, vanilla_rom: Optional[str] = None, name=None, hash=None):
+        self.name = name
+        self.hash = hash
+        self.token_patch = self
+        with open(file, "rb") as stream:
+            self.buffer = read_snes_rom(stream)
+        self.orig_buffer = None
+        if vanilla_rom:
+            with open(vanilla_rom, "rb") as vanilla_stream:
+                self.orig_buffer = read_snes_rom(vanilla_stream)
 
-        with open(local_path("data", "basepatch.bsdiff4"), "rb") as f:
-            delta = f.read()
+    def read_byte(self, address: int) -> int:
+        return self.buffer[address]
 
-        buffer = bsdiff4.patch(get_base_rom_bytes(), delta)
-        if self.verify(buffer):
-            self.buffer = bytearray(buffer)
-            with open(user_path('basepatch.sfc'), 'wb') as stream:
-                stream.write(buffer)
-            return
-        raise RuntimeError('Base patch unverified.  Unable to continue.')
+    def write_byte(self, address: int, value: int):
+        self.write_bytes(address, (value,))
 
-    def write_crc(self):
-        crc = (sum(self.buffer[:0x7FDC] + self.buffer[0x7FE0:]) + 0x01FE) & 0xFFFF
-        inv = crc ^ 0xFFFF
-        self.write_bytes(0x7FDC, [inv & 0xFF, (inv >> 8) & 0xFF, crc & 0xFF, (crc >> 8) & 0xFF])
-
-    def get_hash(self) -> str:
-        h = hashlib.md5()
-        h.update(self.buffer)
-        return h.hexdigest()
+    def write_bytes(self, startaddress: int, values: Collection[SupportsIndex]) -> None:
+        values = bytes(values)
+        self.buffer[startaddress:startaddress + len(values)] = values
 
     def write_int16(self, address: int, value: int):
         self.write_bytes(address, int16_as_bytes(value))
@@ -174,14 +295,142 @@ class LocalRom:
         for i, value in enumerate(values):
             self.write_int32(startaddress + (i * 4), value)
 
+    def copy_bytes(self, destination: int, source: int, length: int) -> None:
+        self.write_bytes(destination, self.buffer[source:source + length])
 
-def apply_random_sprite_on_event(rom: LocalRom, sprite, local_random, allow_random_on_event, sprite_pool):
+    def write_to_file(self, file: str):
+        with open(file, "wb") as outfile:
+            outfile.write(self.buffer)
+
+    def add_ap_sprite_patch(self, patch_data: bytes, *, primary: bool, slot: Optional[int]) -> None:
+        base_sprite_data = bytes(
+            self.buffer[0x80000:0x87000]
+            + self.buffer[0xDD308:0xDD380]
+            + self.buffer[0xDEDF5:0xDEDF9]
+        )
+        sprite_data = bsdiff4.patch(base_sprite_data, patch_data)
+        sprite = sprite_data[:Sprite.sprite_size]
+        palette = sprite_data[Sprite.sprite_size:Sprite.sprite_size + Sprite.palette_size]
+        glove_palette = sprite_data[Sprite.sprite_size + Sprite.palette_size:]
+
+        if primary:
+            self.write_bytes(0x80000, sprite)
+            self.write_bytes(0xDD308, palette)
+            self.write_bytes(0xDEDF5, glove_palette)
+
+        if slot is not None:
+            sprite_address = 0x300000 + (slot * 0x8000)
+            palette_address = 0x307000 + (slot * 0x8000)
+            glove_palette_address = 0x307078 + (slot * 0x8000)
+            self.write_bytes(sprite_address, sprite)
+            self.write_bytes(palette_address, palette)
+            self.write_bytes(glove_palette_address, glove_palette)
+
+    def add_z3pr_palette_randomization(self, option_name: str, mode: str, seed: int) -> None:
+        palette_randomizer, build_offsets = _require_z3pr()
+        ColorF = palette_randomizer.ColorF
+        if mode == "default":
+            return
+        if mode in ("good", "random"):
+            mode = "maseya"
+
+        palette_random = random.Random(seed)
+
+        def next_color_generator():
+            while True:
+                yield ColorF(palette_random.random(), palette_random.random(), palette_random.random())
+
+        data_dir = local_path("data") if is_frozen() else None
+        offsets_array = build_offsets({option_name: True}, data_dir)
+        palette_randomizer.randomize(
+            self.buffer, mode, offset_collections=offsets_array, random_colors=next_color_generator())
+
+
+class TokenRom:
+    orig_buffer = None
+
+    def __init__(self, token_patch: "LttPDeltaPatch", name=None, hash=None):
+        self.name = name
+        self.hash = hash
+        self.token_patch = token_patch
+        self._written_bytes: dict[int, int] = {}
+
+    def read_byte(self, address: int) -> int:
+        try:
+            return self._written_bytes[address]
+        except KeyError as e:
+            raise RuntimeError(f"Token-only ALttP ROM tried to read unwritten byte {address:#x}") from e
+
+    def write_byte(self, address: int, value: int):
+        self.write_bytes(address, (value,))
+
+    def write_bytes(self, startaddress: int, values: Collection[SupportsIndex]) -> None:
+        values = bytes(values)
+        for offset, value in enumerate(values):
+            self._written_bytes[startaddress + offset] = value
+        self.token_patch.write_bytes(startaddress, values)
+
+    def write_int16(self, address: int, value: int):
+        self.write_bytes(address, int16_as_bytes(value))
+
+    def write_int32(self, address: int, value: int):
+        self.write_bytes(address, int32_as_bytes(value))
+
+    def write_int16s(self, startaddress: int, values):
+        for i, value in enumerate(values):
+            self.write_int16(startaddress + (i * 2), value)
+
+    def write_int32s(self, startaddress: int, values):
+        for i, value in enumerate(values):
+            self.write_int32(startaddress + (i * 4), value)
+
+    def copy_bytes(self, destination: int, source: int, length: int) -> None:
+        self.token_patch.write_token(worlds.Files.APTokenTypes.COPY, destination, (length, source))
+
+    def get_hash(self) -> str:
+        h = hashlib.md5()
+        h.update(self.token_patch.get_token_binary())
+        return h.hexdigest()
+
+
+class ProcedureRom:
+    def __init__(self, rom: bytes | bytearray):
+        self.buffer = bytearray(rom)
+
+    def read_byte(self, address: int) -> int:
+        return self.buffer[address]
+
+    def write_byte(self, address: int, value: int):
+        self.buffer[address] = value
+
+    def write_bytes(self, startaddress: int, values: Collection[SupportsIndex]) -> None:
+        values = bytes(values)
+        self.buffer[startaddress:startaddress + len(values)] = values
+
+    def write_int16(self, address: int, value: int):
+        self.write_bytes(address, int16_as_bytes(value))
+
+    def write_int32(self, address: int, value: int):
+        self.write_bytes(address, int32_as_bytes(value))
+
+    def get_bytes(self) -> bytes:
+        return bytes(self.buffer)
+
+
+def read_byte_or_default(rom, address: int, default: int) -> int:
+    try:
+        return rom.read_byte(address)
+    except RuntimeError:
+        return default
+
+
+def apply_random_sprite_on_event(rom: TokenRom | AdjusterRom, sprite, local_random, allow_random_on_event, sprite_pool):
     userandomsprites = False
     if sprite and not isinstance(sprite, Sprite):
         sprite = sprite.lower()
         userandomsprites = sprite.startswith('randomon')
 
-        racerom = rom.read_byte(0x180213)
+        racerom = read_byte_or_default(rom, 0x180213, 0x00)
         if allow_random_on_event or not racerom:
             # Changes to this byte for race rom seeds are only permitted on initial rolling of the seed.
             # However, if the seed is not a racerom seed, then it is always allowed.
@@ -237,9 +486,7 @@ def apply_random_sprite_on_event(rom: LocalRom, sprite, local_random, allow_rand
             for i, sprite in enumerate(sprites[:32]):
                 if not i and not userandomsprites:
                     continue
-                rom.write_bytes(0x300000 + (i * 0x8000), sprite.sprite)
-                rom.write_bytes(0x307000 + (i * 0x8000), sprite.palette)
-                rom.write_bytes(0x307078 + (i * 0x8000), sprite.glove_palette)
+                sprite.write_to_sprite_slot(rom, i)
 
 tile_list_lock = threading.Lock()
 _tile_collection_table = []
@@ -316,8 +563,8 @@ def _populate_sprite_table():
                         pool.submit(load_sprite_from_file, os.path.join(dir, file))
 
             if "link" not in _sprite_table:
-                logging.info("Link sprite was not loaded. Loading link from base rom")
-                load_sprite_from_file(get_base_rom_path())
+                logging.info("Link sprite was not loaded. Loading default Link sprite")
+                load_sprite_from_file(local_path("data", "default.apsprite"))
 
 
 class Sprite():
@@ -328,8 +575,9 @@ class Sprite():
     base_data: bytes
 
     def __init__(self, filename):
-        if not hasattr(Sprite, "base_data"):
-            self.get_vanilla_sprite_data()
+        self.is_vanilla_link = False
+        self.is_ap_sprite_patch = False
+        self.ap_sprite_patch_data = b""
         with open(filename, 'rb') as file:
             filedata = file.read()
         self.name = os.path.basename(filename)
@@ -365,6 +613,8 @@ class Sprite():
             self.valid = False
 
     def get_vanilla_sprite_data(self):
+        if hasattr(Sprite, "base_data"):
+            return
         file_name = get_base_rom_path()
         base_rom_bytes = bytes(read_snes_rom(open(file_name, "rb")))
         Sprite.sprite = base_rom_bytes[0x80000:0x87000]
@@ -381,10 +631,13 @@ class Sprite():
             self.author_name = obj["author"]
             self.name = obj["name"]
             if obj["data"]:  # skip patching for vanilla content
-                data = bsdiff4.patch(Sprite.base_data, obj["data"])
-                self.sprite = data[:self.sprite_size]
-                self.palette = data[self.sprite_size:self.palette_size]
-                self.glove_palette = data[self.sprite_size + self.palette_size:]
+                self.is_ap_sprite_patch = True
+                self.ap_sprite_patch_data = bytes(obj["data"])
+            else:
+                self.is_vanilla_link = True
+                self.sprite = b""
+                self.palette = b""
+                self.glove_palette = b""
         except Exception:
             logger = logging.getLogger("apsprite")
             logger.exception("Error parsing apsprite file")
@@ -414,6 +667,15 @@ class Sprite():
     def get_delta(self):
         modified_data = self.sprite + self.palette + self.glove_palette
         return bsdiff4.diff(Sprite.base_data, modified_data)
+
+    def decode_ap_sprite_patch(self) -> None:
+        if not self.is_ap_sprite_patch or getattr(self, "sprite", None):
+            return
+        self.get_vanilla_sprite_data()
+        data = bsdiff4.patch(Sprite.base_data, self.ap_sprite_patch_data)
+        self.sprite = data[:self.sprite_size]
+        self.palette = data[self.sprite_size:self.sprite_size + self.palette_size]
+        self.glove_palette = data[self.sprite_size + self.palette_size:]
 
     def from_zspr(self, filedata, filename):
         result = self.parse_zspr(filedata, 1)
@@ -557,16 +819,38 @@ class Sprite():
     def __hash__(self):
         return hash(self.name)
 
-    def write_to_rom(self, rom: LocalRom):
+    def write_to_rom(self, rom: TokenRom | AdjusterRom):
         if not self.valid:
             logging.warning("Tried writing invalid sprite to rom, skipping.")
             return
+        if self.is_vanilla_link:
+            self.write_to_sprite_slot(rom, 0)
+            return
+        if self.is_ap_sprite_patch:
+            rom.token_patch.add_ap_sprite_patch(self.ap_sprite_patch_data, primary=True, slot=0)
+            return
+        self.decode_ap_sprite_patch()
         rom.write_bytes(0x80000, self.sprite)
         rom.write_bytes(0xDD308, self.palette)
         rom.write_bytes(0xDEDF5, self.glove_palette)
-        rom.write_bytes(0x300000, self.sprite)
-        rom.write_bytes(0x307000, self.palette)
-        rom.write_bytes(0x307078, self.glove_palette)
+        self.write_to_sprite_slot(rom, 0)
+
+    def write_to_sprite_slot(self, rom: TokenRom | AdjusterRom, slot: int) -> None:
+        sprite_address = 0x300000 + (slot * 0x8000)
+        palette_address = 0x307000 + (slot * 0x8000)
+        glove_palette_address = 0x307078 + (slot * 0x8000)
+        if self.is_vanilla_link:
+            rom.copy_bytes(sprite_address, 0x80000, self.sprite_size)
+            rom.copy_bytes(palette_address, 0xDD308, self.palette_size)
+            rom.copy_bytes(glove_palette_address, 0xDEDF5, self.glove_size)
+            return
+        if self.is_ap_sprite_patch:
+            rom.token_patch.add_ap_sprite_patch(self.ap_sprite_patch_data, primary=False, slot=slot)
+            return
+        self.decode_ap_sprite_patch()
+        rom.write_bytes(sprite_address, self.sprite)
+        rom.write_bytes(palette_address, self.palette)
+        rom.write_bytes(glove_palette_address, self.glove_palette)
 
 
 bonk_addresses = [0x4CF6C, 0x4CFBA, 0x4CFE0, 0x4CFFB, 0x4D018, 0x4D01B, 0x4D028, 0x4D03C, 0x4D059, 0x4D07A,
@@ -586,7 +870,7 @@ def get_nonnative_item_sprite(code: int) -> int:
     # https://discord.com/channels/731205301247803413/827141303330406408/852102450822905886
 
 
-def patch_rom(multiworld: MultiWorld, rom: LocalRom, player: int):
+def patch_rom(multiworld: MultiWorld, rom: TokenRom, player: int):
     local_random = multiworld.worlds[player].random
     local_world = multiworld.worlds[player]
     enemized = bool(local_world.options.boss_shuffle or local_world.options.enemy_shuffle
@@ -741,7 +1025,6 @@ def patch_rom(multiworld: MultiWorld, rom: LocalRom, player: int):
         gt_bigkey_top, gt_bigkey_bottom = credits_digit(5)
         rom.write_byte(0x118B6A, gt_bigkey_top)
         rom.write_byte(0x118B88, gt_bigkey_bottom)
-
 
 
     # collection rate address: 238C37
@@ -955,16 +1238,15 @@ def patch_rom(multiworld: MultiWorld, rom: LocalRom, player: int):
         rom.write_bytes(0x37A78, prizes)
 
     elif prize_replacements:
-        dig_prizes = list(rom.read_bytes(0x180100, 64))
+        dig_prizes = list(VANILLA_DIG_PRIZES)
         dig_prizes = [prize_replacements.get(byte, byte) for byte in dig_prizes]
         rom.write_bytes(0x180100, dig_prizes)
 
-        prizes = list(rom.read_bytes(0x37A78, 56))
+        prizes = list(VANILLA_ENEMY_PRIZES)
         prizes = [prize_replacements.get(byte, byte) for byte in prizes]
         rom.write_bytes(0x37A78, prizes)
 
-        for address in (0xEFBD4, 0xEFBD5, 0xEFBD6, 0x329C8, 0x329C4, 0x37993, 0xE82CC):
-            byte = int(rom.read_byte(address))
+        for address, byte in VANILLA_SINGLE_PRIZES.items():
             rom.write_byte(address, prize_replacements.get(byte, byte))
 
     if local_world.options.shuffle_prizes in ("bonk", "both"):
@@ -984,8 +1266,7 @@ def patch_rom(multiworld: MultiWorld, rom: LocalRom, player: int):
             rom.write_byte(address, prize)
 
     elif prize_replacements:
-        for address in bonk_addresses:
-            byte = int(rom.read_byte(address))
+        for address, byte in zip(bonk_addresses, VANILLA_BONK_PRIZES):
             rom.write_byte(address, prize_replacements.get(byte, byte))
 
     # Fill in item substitutions table
@@ -1377,7 +1658,9 @@ def patch_rom(multiworld: MultiWorld, rom: LocalRom, player: int):
         rom.write_byte(0x18003E, 0x03)  # make ganon invincible until all crystals and aga 2 are collected
 
     rom.write_byte(0x18005E, local_world.options.crystals_needed_for_gt)
-    rom.write_byte(0x18005F, local_world.options.crystals_needed_for_ganon)
+    # Goal mode 2 uses this byte as a dungeon-clear count, not a crystal count.
+    rom.write_byte(0x18005F, 12 if local_world.options.goal == 'bosses'
+                   else local_world.options.crystals_needed_for_ganon)
 
     # Bitfield - enable text box to show with free roaming items
     #
@@ -1462,7 +1745,7 @@ def patch_rom(multiworld: MultiWorld, rom: LocalRom, player: int):
     rom.write_byte(0xEFD95, digging_game_rng)
     rom.write_byte(0x1800A3, 0x01)  # enable correct world setting behaviour after agahnim kills
     rom.write_byte(0x1800A4, 0x01 if local_world.options.glitches_required != 'no_logic' else 0x00)  # enable POD EG fix
-    rom.write_byte(0x186383, 0x01 if local_world.options.glitches_required == 'no_logic' else 0x00)  # disable glitching to Triforce from Ganons Room
+    rom.write_byte(0x186383, 0x01 if local_world.options.glitches_required == 'no_logic' else 0x00)  # allow the Triforce doorway bypass
     rom.write_byte(0x180042, 0x01 if local_world.save_and_quit_from_boss else 0x00)  # Allow Save and Quit after boss kill
 
     # remove shield from uncle
@@ -1611,7 +1894,7 @@ def patch_rom(multiworld: MultiWorld, rom: LocalRom, player: int):
         if local_world.options.boss_shuffle:
             # Boss shuffle must run after enemy shuffle so boss room sprite pointers
             # and graphics block IDs are not restored to the enemy-shuffled room values.
-            enemizer_patches.patch_bosses(local_world, rom)
+            rom.token_patch.add_boss_shuffle_patch(local_world)
 
         pot_shuffle_state = getattr(local_world, "pot_shuffle_state", None)
         if local_world.options.pot_shuffle and pot_shuffle_state is not None:
@@ -1632,11 +1915,6 @@ def patch_rom(multiworld: MultiWorld, rom: LocalRom, player: int):
     return rom
 
 
-def patch_race_rom(rom: LocalRom, multiworld: MultiWorld, player: int):
-    rom.write_bytes(0x180213, [0x01, 0x00])  # Tournament Seed
-    rom.encrypt(multiworld, player)
-
-
 def get_price_data(price: int, price_type: int) -> List[int]:
     if price_type != ShopPriceType.Rupees:
         # Set special price flag 0x8000
@@ -1647,7 +1925,7 @@ def get_price_data(price: int, price_type: int) -> List[int]:
         return int16_as_bytes(price)
 
 
-def write_custom_shops(rom: LocalRom, multiworld: MultiWorld, player: int):
+def write_custom_shops(rom: TokenRom, multiworld: MultiWorld, player: int):
     shops = sorted([shop for shop in multiworld.worlds[player].shops if shop.custom], key=lambda shop: shop.sram_offset)
 
     shop_data = bytearray()
@@ -1721,7 +1999,7 @@ def hud_format_text(text: str):
         output += b'\x7f\x00'
     return output[:32]
 
-def apply_oof_sfx(rom: LocalRom, oof: str):
+def apply_oof_sfx(rom: TokenRom | AdjusterRom, oof: str):
     with open(oof, 'rb') as stream:
         oof_bytes = bytearray(stream.read())
 
@@ -1771,7 +2049,7 @@ def apply_oof_sfx(rom: LocalRom, oof: str):
     rom.write_bytes(0x13000D, [0x00, 0x00, 0x00, 0x08])
 
 
-def apply_rom_settings(rom: LocalRom, beep: str, color: str, quickswap: bool, menuspeed: str, music: bool, sprite: str,
+def apply_rom_settings(rom: TokenRom | AdjusterRom, beep: str, color: str, quickswap: bool, menuspeed: str, music: bool, sprite: str,
                        oof: str, palettes_options: dict[str, str], world: "ALTTPWorld | None" = None, player: int = 1,
                        allow_random_on_event: bool = False, reduceflashing: bool = False, triforcehud: str = None,
                        deathlink: bool = False, allowcollect: bool = False):
@@ -1853,60 +2131,27 @@ def apply_rom_settings(rom: LocalRom, beep: str, color: str, quickswap: bool, me
 
     if triforcehud:
         # set triforcehud
-        triforce_flag = (rom.read_byte(0x180167) & 0x80) | \
+        triforce_flag = (read_byte_or_default(rom, 0x180167, 0x00) & 0x80) | \
                         {'normal': 0x00, 'hide_goal': 0x01, 'hide_required': 0x02, 'hide_both': 0x03}[triforcehud]
         rom.write_byte(0x180167, triforce_flag)
 
-    if z3pr:
-        def buildAndRandomize(option_name: str, mode: str):
-            options = {
-                option_name: True
-            }
+    def buildAndRandomize(option_name: str, mode: str):
+        if mode != "default":
+            rom.token_patch.add_z3pr_palette_randomization(option_name, mode, local_random.getrandbits(64))
 
-            data_dir = local_path("data") if is_frozen() else None
-            offsets_array = build_offset_collections(options, data_dir)
-            restore_maseya_colors(rom, offsets_array)
-            if mode == 'default':
-                return
-            ColorF = z3pr.ColorF
-
-            def next_color_generator():
-                while True:
-                    yield ColorF(local_random.random(), local_random.random(), local_random.random())
-
-            if mode == 'good':
-                mode = 'maseya'
-            z3pr.randomize(rom.buffer, mode, offset_collections=offsets_array, random_colors=next_color_generator())
-
-        uw_palettes = palettes_options['dungeon']
-        ow_palettes = palettes_options['overworld']
-        hud_palettes = palettes_options['hud']
-        sword_palettes = palettes_options['sword']
-        shield_palettes = palettes_options['shield']
-        # link_palettes = palettes_options['link']
-        buildAndRandomize("randomize_dungeon", uw_palettes)
-        buildAndRandomize("randomize_overworld", ow_palettes)
-        buildAndRandomize("randomize_hud", hud_palettes)
-        buildAndRandomize("randomize_sword", sword_palettes)
-        buildAndRandomize("randomize_shield", shield_palettes)
-        # link palette shuffle does not work very well and it's incompatible with random sprite on event
-        # buildAndRandomize("randomize_link_sprite", link_palettes)
-
-    else:
-        # reset palette if it was adjusted already
-        default_ow_palettes(rom)
-        default_uw_palettes(rom)
-        logging.warning("Could not find z3pr palette shuffle. "
-                        "If you want improved palette shuffling please install the maseya-z3pr package.")
-        if palettes_options['overworld'] == 'random':
-            randomize_ow_palettes(rom, local_random)
-        elif palettes_options['overworld'] == 'blackout':
-            blackout_ow_palettes(rom)
-
-        if palettes_options['dungeon'] == 'blackout':
-            blackout_uw_palettes(rom)
-        elif palettes_options['dungeon'] == 'random':
-            randomize_uw_palettes(rom, local_random)
+    uw_palettes = palettes_options['dungeon']
+    ow_palettes = palettes_options['overworld']
+    hud_palettes = palettes_options['hud']
+    sword_palettes = palettes_options['sword']
+    shield_palettes = palettes_options['shield']
+    # link_palettes = palettes_options['link']
+    buildAndRandomize("randomize_dungeon", uw_palettes)
+    buildAndRandomize("randomize_overworld", ow_palettes)
+    buildAndRandomize("randomize_hud", hud_palettes)
+    buildAndRandomize("randomize_sword", sword_palettes)
+    buildAndRandomize("randomize_shield", shield_palettes)
+    # link palette shuffle does not work very well and it's incompatible with random sprite on event
+    # buildAndRandomize("randomize_link_sprite", link_palettes)
 
     rom.write_byte(0x18008D, (0b00000001 if deathlink else 0) |
                    #          0b00000010 is already used for death_link_allow_survive in super metroid.
@@ -1918,19 +2163,7 @@ def apply_rom_settings(rom: LocalRom, beep: str, color: str, quickswap: bool, me
     if oof is not None:
         apply_oof_sfx(rom, oof)
 
-    if isinstance(rom, LocalRom):
-        rom.write_crc()
-
-
-def restore_maseya_colors(rom: LocalRom, offsets_array: list[list[int]]):
-    if not rom.orig_buffer:
-        return
-    for offsetC in offsets_array:
-        for address in offsetC:
-            rom.write_bytes(address, rom.orig_buffer[address:address + 2])
-
-
-def set_color(rom: LocalRom, address: int, color: tuple[int, int, int], shade: int):
+def set_color(rom: TokenRom | AdjusterRom, address: int, color: tuple[int, int, int], shade: int):
     r = round(min(color[0], 0xFF) * pow(0.8, shade) * 0x1F / 0xFF)
     g = round(min(color[1], 0xFF) * pow(0.8, shade) * 0x1F / 0xFF)
     b = round(min(color[2], 0xFF) * pow(0.8, shade) * 0x1F / 0xFF)
@@ -1938,7 +2171,7 @@ def set_color(rom: LocalRom, address: int, color: tuple[int, int, int], shade: i
     rom.write_bytes(address, ((b << 10) | (g << 5) | (r << 0)).to_bytes(2, byteorder='little', signed=False))
 
 
-def default_ow_palettes(rom: LocalRom):
+def default_ow_palettes(rom: TokenRom | AdjusterRom):
     if not rom.orig_buffer:
         return
     rom.write_bytes(0xDE604, rom.orig_buffer[0xDE604:0xDEBB4])
@@ -1947,7 +2180,7 @@ def default_ow_palettes(rom: LocalRom):
         rom.write_bytes(address, rom.orig_buffer[address:address + 2])
 
 
-def randomize_ow_palettes(rom: LocalRom, local_random: random.Random):
+def randomize_ow_palettes(rom: TokenRom | AdjusterRom, local_random: random.Random):
     grass, grass2, grass3, dirt, dirt2, water, clouds, dwdirt, \
     dwgrass, dwwater, dwdmdirt, dwdmgrass, dwdmclouds1, dwdmclouds2 = [[local_random.randint(60, 215) for _ in range(3)]
                                                                        for _ in range(14)]
@@ -2023,7 +2256,7 @@ def randomize_ow_palettes(rom: LocalRom, local_random: random.Random):
         set_color(rom, address, color, shade)
 
 
-def blackout_ow_palettes(rom: LocalRom):
+def blackout_ow_palettes(rom: TokenRom | AdjusterRom):
     rom.write_bytes(0xDE604, [0] * 0xC4)
     for i in range(0xDE6C8, 0xDE86C, 70):
         rom.write_bytes(i, [0] * 64)
@@ -2034,13 +2267,13 @@ def blackout_ow_palettes(rom: LocalRom):
         rom.write_bytes(address, [0, 0])
 
 
-def default_uw_palettes(rom: LocalRom):
+def default_uw_palettes(rom: TokenRom | AdjusterRom):
     if not rom.orig_buffer:
         return
     rom.write_bytes(0xDD734, rom.orig_buffer[0xDD734:0xDE544])
 
 
-def randomize_uw_palettes(rom: LocalRom, local_random: random.Random):
+def randomize_uw_palettes(rom: TokenRom | AdjusterRom, local_random: random.Random):
     for dungeon in range(20):
         wall, pot, chest, floor1, floor2, floor3 = [[local_random.randint(60, 240) for _ in range(3)] for _ in range(6)]
 
@@ -2087,7 +2320,7 @@ def randomize_uw_palettes(rom: LocalRom, local_random: random.Random):
         set_color(rom, 0x0DD796 + (0xB4 * dungeon), floor3, 4)
 
 
-def blackout_uw_palettes(rom: LocalRom):
+def blackout_uw_palettes(rom: TokenRom | AdjusterRom):
     for i in range(0xDD734, 0xDE544, 180):
         rom.write_bytes(i, [0] * 38)
         rom.write_bytes(i + 44, [0] * 76)
@@ -2098,12 +2331,318 @@ def get_hash_string(hash):
     return ", ".join([hash_alphabet[code & 0x1F] for code in hash])
 
 
-def write_string_to_rom(rom: LocalRom, target: str, string: str):
+def write_string_to_rom(rom: TokenRom, target: str, string: str):
     address, maxbytes = text_addresses[target]
     rom.write_bytes(address, MultiByteTextMapper.convert(string, maxbytes))
 
 
-def write_strings(rom: LocalRom, multiworld: MultiWorld, player: int):
+def get_hint_text(multiworld: MultiWorld, player: int, dest, ped_hint: bool = False) -> str:
+    if not dest:
+        return "nothing"
+    if ped_hint:
+        hint = dest.pedestal_hint_text
+    else:
+        hint = dest.hint_text
+    if dest.player != player:
+        if ped_hint:
+            hint += f" for {multiworld.player_name[dest.player]}!"
+        elif isinstance(dest, (Region, Location)):
+            hint += f" in {multiworld.player_name[dest.player]}'s world"
+        else:
+            hint += f" for {multiworld.player_name[dest.player]}"
+    return hint
+
+
+def build_hint_read_table(hint_entries) -> bytearray:
+    if len(hint_entries) > HINT_READ_FLAGS_SIZE * 8:
+        raise Exception(f"Too many in-game item hints to track: {len(hint_entries)}")
+
+    data = bytearray()
+    for hint_entry in hint_entries:
+        flag = hint_entry["flag"]
+        data.extend(int16_as_bytes(hint_entry["text_id"]))
+        data.append(flag // 8)
+        data.append(1 << (flag % 8))
+
+    data.extend([0xFF, 0xFF, 0xFF, 0xFF])
+    if len(data) > HINT_READ_TABLE_SIZE:
+        raise Exception(f"In-game hint tracking table is too large: {len(data)} bytes")
+    data.extend([0xFF] * (HINT_READ_TABLE_SIZE - len(data)))
+    return data
+
+
+def get_in_game_hint_text_id(text_key: str) -> int:
+    if text_key in HintLocations:
+        return TextTable.valid_keys.index(text_key) + 1
+
+    text_id_overrides = {
+        "zora_tells_cost": 0x141,
+        "bottle_vendor_choice": 0xCF,
+        "mastersword_pedestal_translated": TextTable.valid_keys.index("mastersword_pedestal_translated") + 1,
+        "tablet_ether_book": 0x10C,
+        "tablet_bombos_book": 0x10D,
+        "bomb_shop": 0x115,
+    }
+    return text_id_overrides.get(text_key, TextTable.valid_keys.index(text_key))
+
+
+def get_in_game_hint_data(multiworld: MultiWorld, player: int):
+    w = multiworld.worlds[player]
+    if w.in_game_hint_data is not None:
+        return w.in_game_hint_data
+
+    local_random = w.random
+    text_updates = {}
+    item_hint_locations_by_text = {}
+
+    def hint_text(dest, ped_hint=False):
+        return get_hint_text(multiworld, player, dest, ped_hint)
+
+    def set_text(text_key: str, text: str):
+        text_updates[text_key] = text
+
+    def track_item_hint(text_key: str, locations):
+        tracked_locations = []
+        seen_locations = set()
+        for location in locations:
+            if isinstance(location, Location) and isinstance(location.address, int):
+                location_key = (location.address, location.player)
+                if location_key not in seen_locations:
+                    tracked_locations.append({"location": location.address, "player": location.player})
+                    seen_locations.add(location_key)
+        if tracked_locations:
+            item_hint_locations_by_text[text_key] = tracked_locations
+
+    def set_item_hint(text_key: str, text: str, locations):
+        set_text(text_key, text)
+        track_item_hint(text_key, locations)
+
+    if w.options.scams.gives_king_zora_hint:
+        zora_location = multiworld.get_location("King Zora", player)
+        set_item_hint(
+            "zora_tells_cost",
+            f"You got 500 rupees to buy {hint_text(zora_location.item)}\n  ≥ Duh\n    Oh carp\n{{CHOICE}}",
+            [zora_location],
+        )
+    if w.options.scams.gives_bottle_merchant_hint:
+        vendor_location = multiworld.get_location("Bottle Merchant", player)
+        set_item_hint(
+            "bottle_vendor_choice",
+            f"I gots {hint_text(vendor_location.item)}\nYous gots 100 rupees?\n  ≥ I want\n    no way!\n{{CHOICE}}",
+            [vendor_location],
+        )
+
+    # First we write hints about entrances, some from the inconvenient list others from all reasonable entrances.
+    if w.options.hints and w.options.hints.value >= 2:
+        if w.options.hints == "full":
+            set_text("sign_north_of_links_house", "> Randomizer The telepathic tiles have hints!")
+        else:
+            set_text("sign_north_of_links_house", "> Randomizer The telepathic tiles can have hints!")
+        hint_locations = HintLocations.copy()
+        local_random.shuffle(hint_locations)
+        all_entrances = list(multiworld.get_entrances(player))
+        local_random.shuffle(all_entrances)
+
+        # First we take care of the one inconvenient dungeon in the appropriately simple shuffles.
+        entrances_to_hint = {}
+        entrances_to_hint.update(InconvenientDungeonEntrances)
+        if multiworld.shuffle_ganon:
+            if w.options.mode == "inverted":
+                entrances_to_hint.update({"Inverted Ganons Tower": "The sealed castle door"})
+            else:
+                entrances_to_hint.update({"Ganons Tower": "Ganon's Tower"})
+        if w.options.entrance_shuffle in ["simple", "restricted"]:
+            for entrance in all_entrances:
+                if entrance.name in entrances_to_hint:
+                    this_hint = entrances_to_hint[entrance.name] + " leads to " + hint_text(
+                        entrance.connected_region) + "."
+                    set_text(hint_locations.pop(0), this_hint)
+                    entrances_to_hint = {}
+                    break
+
+        # Now we write inconvenient locations for most shuffles and finish taking care of the less chaotic ones.
+        entrances_to_hint.update(InconvenientOtherEntrances)
+        if w.options.entrance_shuffle in ["vanilla", "dungeons_simple", "dungeons_full", "dungeons_crossed"]:
+            hint_count = 0
+        elif w.options.entrance_shuffle in ["simple", "restricted"]:
+            hint_count = 2
+        else:
+            hint_count = 4
+        for entrance in all_entrances:
+            if entrance.name in entrances_to_hint:
+                if hint_count:
+                    this_hint = entrances_to_hint[entrance.name] + " leads to " + hint_text(
+                        entrance.connected_region) + "."
+                    set_text(hint_locations.pop(0), this_hint)
+                    entrances_to_hint.pop(entrance.name)
+                    hint_count -= 1
+                else:
+                    break
+
+        # Next we handle hints for randomly selected other entrances,
+        # curating the selection intelligently based on shuffle.
+        if w.options.entrance_shuffle not in ["simple", "restricted"]:
+            entrances_to_hint.update(ConnectorEntrances)
+            entrances_to_hint.update(DungeonEntrances)
+            if w.options.mode == "inverted":
+                entrances_to_hint.update({"Inverted Agahnims Tower": "The dark mountain tower"})
+            else:
+                entrances_to_hint.update({"Agahnims Tower": "The sealed castle door"})
+        elif w.options.entrance_shuffle == "restricted":
+            entrances_to_hint.update(ConnectorEntrances)
+        entrances_to_hint.update(OtherEntrances)
+        if w.options.mode == "inverted":
+            entrances_to_hint.update({"Inverted Dark Sanctuary": "The dark sanctuary cave"})
+            entrances_to_hint.update({"Inverted Big Bomb Shop": "The old hero's dark home"})
+            entrances_to_hint.update({"Inverted Links House": "The old hero's light home"})
+        else:
+            entrances_to_hint.update({"Dark Sanctuary Hint": "The dark sanctuary cave"})
+            entrances_to_hint.update({"Big Bomb Shop": "The old bomb shop"})
+        if w.options.entrance_shuffle != "insanity":
+            entrances_to_hint.update(InsanityEntrances)
+            if multiworld.shuffle_ganon:
+                if w.options.mode == "inverted":
+                    entrances_to_hint.update({"Inverted Pyramid Entrance": "The extra castle passage"})
+                else:
+                    entrances_to_hint.update({"Pyramid Ledge": "The pyramid ledge"})
+        hint_count = 4 if w.options.entrance_shuffle not in [
+            "vanilla", "dungeons_simple", "dungeons_full", "dungeons_crossed"] else 0
+        for entrance in all_entrances:
+            if entrance.name in entrances_to_hint:
+                if hint_count:
+                    this_hint = entrances_to_hint[entrance.name] + " leads to " + hint_text(
+                        entrance.connected_region) + "."
+                    set_text(hint_locations.pop(0), this_hint)
+                    entrances_to_hint.pop(entrance.name)
+                    hint_count -= 1
+                else:
+                    break
+
+        # Next we write a few hints for specific inconvenient locations.
+        locations_to_hint = InconvenientLocations.copy()
+        if w.options.entrance_shuffle in ["vanilla", "dungeons_simple", "dungeons_full", "dungeons_crossed"]:
+            locations_to_hint.extend(InconvenientVanillaLocations)
+        local_random.shuffle(locations_to_hint)
+        hint_count = 3 if w.options.entrance_shuffle not in [
+            "vanilla", "dungeons_simple", "dungeons_full", "dungeons_crossed"] else 5
+        for location in locations_to_hint[:hint_count]:
+            text_key = hint_locations.pop(0)
+            if location == "Swamp Left":
+                west_chest = multiworld.get_location("Swamp Palace - West Chest", player)
+                big_key_chest = multiworld.get_location("Swamp Palace - Big Key Chest", player)
+                if local_random.randint(0, 1):
+                    first_item = hint_text(west_chest.item)
+                    second_item = hint_text(big_key_chest.item)
+                else:
+                    second_item = hint_text(west_chest.item)
+                    first_item = hint_text(big_key_chest.item)
+                this_hint = f"The westmost chests in Swamp Palace contain {first_item} and {second_item}."
+                set_item_hint(text_key, this_hint, [west_chest, big_key_chest])
+            elif location == "Mire Left":
+                compass_chest = multiworld.get_location("Misery Mire - Compass Chest", player)
+                big_key_chest = multiworld.get_location("Misery Mire - Big Key Chest", player)
+                if local_random.randint(0, 1):
+                    first_item = hint_text(compass_chest.item)
+                    second_item = hint_text(big_key_chest.item)
+                else:
+                    second_item = hint_text(compass_chest.item)
+                    first_item = hint_text(big_key_chest.item)
+                this_hint = f"The westmost chests in Misery Mire contain {first_item} and {second_item}."
+                set_item_hint(text_key, this_hint, [compass_chest, big_key_chest])
+            elif location == "Tower of Hera - Big Key Chest":
+                hinted_location = multiworld.get_location(location, player)
+                this_hint = "Waiting in the Tower of Hera basement leads to " + hint_text(
+                    hinted_location.item) + "."
+                set_item_hint(text_key, this_hint, [hinted_location])
+            elif location == "Ganons Tower - Big Chest":
+                hinted_location = multiworld.get_location(location, player)
+                this_hint = "The big chest in Ganon's Tower contains " + hint_text(hinted_location.item) + "."
+                set_item_hint(text_key, this_hint, [hinted_location])
+            elif location == "Thieves' Town - Big Chest":
+                hinted_location = multiworld.get_location(location, player)
+                this_hint = "The big chest in Thieves' Town contains " + hint_text(hinted_location.item) + "."
+                set_item_hint(text_key, this_hint, [hinted_location])
+            elif location == "Ice Palace - Big Chest":
+                hinted_location = multiworld.get_location(location, player)
+                this_hint = "The big chest in Ice Palace contains " + hint_text(hinted_location.item) + "."
+                set_item_hint(text_key, this_hint, [hinted_location])
+            elif location == "Eastern Palace - Big Key Chest":
+                hinted_location = multiworld.get_location(location, player)
+                this_hint = "The antifairy guarded chest in Eastern Palace contains " + hint_text(
+                    hinted_location.item) + "."
+                set_item_hint(text_key, this_hint, [hinted_location])
+            elif location == "Sahasrahla":
+                hinted_location = multiworld.get_location(location, player)
+                this_hint = "Sahasrahla seeks the Pendant of Courage for " + hint_text(
+                    hinted_location.item) + "."
+                set_item_hint(text_key, this_hint, [hinted_location])
+            elif location == "Graveyard Cave":
+                hinted_location = multiworld.get_location(location, player)
+                this_hint = "The cave north of the graveyard contains " + hint_text(hinted_location.item) + "."
+                set_item_hint(text_key, this_hint, [hinted_location])
+            else:
+                hinted_location = multiworld.get_location(location, player)
+                this_hint = location + " contains " + hint_text(hinted_location.item) + "."
+                set_item_hint(text_key, this_hint, [hinted_location])
+
+        # Lastly we write hints to show where certain interesting items are.
+        items_to_hint = RelevantItems.copy()
+        if w.options.small_key_shuffle.hints_useful:
+            items_to_hint |= item_name_groups["Small Keys"]
+        if w.options.big_key_shuffle.hints_useful:
+            items_to_hint |= item_name_groups["Big Keys"]
+
+        if w.options.hints == "full":
+            hint_count = len(hint_locations)  # fill all remaining hint locations with Item hints.
+        else:
+            hint_count = 5 if w.options.entrance_shuffle not in [
+                "vanilla", "dungeons_simple", "dungeons_full", "dungeons_crossed"] else 8
+        hint_count = min(hint_count, len(items_to_hint), len(hint_locations))
+        if hint_count:
+            locations = multiworld.find_items_in_locations(items_to_hint, player, True)
+            local_random.shuffle(locations)
+            # make locked locations less likely to appear as hint,
+            # chances are the lock means the player already knows.
+            locations.sort(key=lambda sorting_location: not sorting_location.locked)
+            for x in range(min(hint_count, len(locations))):
+                this_location = locations.pop()
+                this_hint = this_location.item.hint_text + " can be found " + hint_text(this_location) + "."
+                set_item_hint(hint_locations.pop(0), this_hint, [this_location])
+
+        if hint_locations:
+            # All remaining hint slots are filled with junk hints.
+            # It is done this way to ensure the same junk hint isn't selected twice.
+            junk_hints = junk_texts.copy()
+            local_random.shuffle(junk_hints)
+            for location, text in zip(hint_locations, junk_hints):
+                set_text(location, text)
+
+    track_item_hint("mastersword_pedestal_translated", [multiworld.get_location("Master Sword Pedestal", player)])
+    track_item_hint("tablet_ether_book", [multiworld.get_location("Ether Tablet", player)])
+    track_item_hint("tablet_bombos_book", [multiworld.get_location("Bombos Tablet", player)])
+    track_item_hint("bomb_shop", [
+        multiworld.find_item("Crystal 5", player),
+        multiworld.find_item("Crystal 6", player),
+    ])
+    track_item_hint("sahasrahla_bring_courage", [multiworld.find_item("Green Pendant", player)])
+
+    hint_entries = []
+    for flag, (text_key, locations) in enumerate(item_hint_locations_by_text.items()):
+        hint_entries.append({
+            "flag": flag,
+            "text": text_key,
+            "text_id": get_in_game_hint_text_id(text_key),
+            "locations": locations,
+        })
+
+    w.in_game_hint_data = {
+        "text_updates": text_updates,
+        "hints": hint_entries,
+    }
+    return w.in_game_hint_data
+
+
+def write_strings(rom: TokenRom, multiworld: MultiWorld, player: int):
     from . import ALTTPWorld
     local_random = multiworld.worlds[player].random
     w: ALTTPWorld = multiworld.worlds[player]
@@ -2119,208 +2658,13 @@ def write_strings(rom: LocalRom, multiworld: MultiWorld, player: int):
     if multiworld.worlds[player].options.mode == 'inverted':
         tt['sign_village_of_outcasts'] = 'attention\nferal ducks sighted\nhiding in statues\n\nflute players beware\n'
 
+    in_game_hint_data = get_in_game_hint_data(multiworld, player)
+    for text_key, text in in_game_hint_data["text_updates"].items():
+        tt[text_key] = text
+    rom.write_bytes(HINT_READ_TABLE_ADDRESS, build_hint_read_table(in_game_hint_data["hints"]))
+
     def hint_text(dest, ped_hint=False):
-        if not dest:
-            return "nothing"
-        if ped_hint:
-            hint = dest.pedestal_hint_text
-        else:
-            hint = dest.hint_text
-        if dest.player != player:
-            if ped_hint:
-                hint += f" for {multiworld.player_name[dest.player]}!"
-            elif isinstance(dest, (Region, Location)):
-                hint += f" in {multiworld.player_name[dest.player]}'s world"
-            else:
-                hint += f" for {multiworld.player_name[dest.player]}"
-        return hint
-
-    if multiworld.worlds[player].options.scams.gives_king_zora_hint:
-        # Zora hint
-        zora_location = multiworld.get_location("King Zora", player)
-        tt['zora_tells_cost'] = f"You got 500 rupees to buy {hint_text(zora_location.item)}" \
-                                f"\n  ≥ Duh\n    Oh carp\n{{CHOICE}}"
-    if multiworld.worlds[player].options.scams.gives_bottle_merchant_hint:
-        # Bottle Vendor hint
-        vendor_location = multiworld.get_location("Bottle Merchant", player)
-        tt['bottle_vendor_choice'] = f"I gots {hint_text(vendor_location.item)}\nYous gots 100 rupees?" \
-                                     f"\n  ≥ I want\n    no way!\n{{CHOICE}}"
-
-    # First we write hints about entrances, some from the inconvenient list others from all reasonable entrances.
-    if multiworld.worlds[player].options.hints:
-        if multiworld.worlds[player].options.hints.value >= 2:
-            if multiworld.worlds[player].options.hints == "full":
-                tt['sign_north_of_links_house'] = '> Randomizer The telepathic tiles have hints!'
-            else:
-                tt['sign_north_of_links_house'] = '> Randomizer The telepathic tiles can have hints!'
-            hint_locations = HintLocations.copy()
-            local_random.shuffle(hint_locations)
-            all_entrances = list(multiworld.get_entrances(player))
-            local_random.shuffle(all_entrances)
-
-            # First we take care of the one inconvenient dungeon in the appropriately simple shuffles.
-            entrances_to_hint = {}
-            entrances_to_hint.update(InconvenientDungeonEntrances)
-            if multiworld.shuffle_ganon:
-                if multiworld.worlds[player].options.mode == 'inverted':
-                    entrances_to_hint.update({'Inverted Ganons Tower': 'The sealed castle door'})
-                else:
-                    entrances_to_hint.update({'Ganons Tower': 'Ganon\'s Tower'})
-            if multiworld.worlds[player].options.entrance_shuffle in ['simple', 'restricted']:
-                for entrance in all_entrances:
-                    if entrance.name in entrances_to_hint:
-                        this_hint = entrances_to_hint[entrance.name] + ' leads to ' + hint_text(
-                            entrance.connected_region) + '.'
-                        tt[hint_locations.pop(0)] = this_hint
-                        entrances_to_hint = {}
-                        break
-            # Now we write inconvenient locations for most shuffles and finish taking care of the less chaotic ones.
-            entrances_to_hint.update(InconvenientOtherEntrances)
-            if multiworld.worlds[player].options.entrance_shuffle in ['vanilla', 'dungeons_simple', 'dungeons_full', 'dungeons_crossed']:
-                hint_count = 0
-            elif multiworld.worlds[player].options.entrance_shuffle in ['simple', 'restricted']:
-                hint_count = 2
-            else:
-                hint_count = 4
-            for entrance in all_entrances:
-                if entrance.name in entrances_to_hint:
-                    if hint_count:
-                        this_hint = entrances_to_hint[entrance.name] + ' leads to ' + hint_text(
-                            entrance.connected_region) + '.'
-                        tt[hint_locations.pop(0)] = this_hint
-                        entrances_to_hint.pop(entrance.name)
-                        hint_count -= 1
-                    else:
-                        break
-
-            # Next we handle hints for randomly selected other entrances,
-            # curating the selection intelligently based on shuffle.
-            if multiworld.worlds[player].options.entrance_shuffle not in ['simple', 'restricted']:
-                entrances_to_hint.update(ConnectorEntrances)
-                entrances_to_hint.update(DungeonEntrances)
-                if multiworld.worlds[player].options.mode == 'inverted':
-                    entrances_to_hint.update({'Inverted Agahnims Tower': 'The dark mountain tower'})
-                else:
-                    entrances_to_hint.update({'Agahnims Tower': 'The sealed castle door'})
-            elif multiworld.worlds[player].options.entrance_shuffle == 'restricted':
-                entrances_to_hint.update(ConnectorEntrances)
-            entrances_to_hint.update(OtherEntrances)
-            if multiworld.worlds[player].options.mode == 'inverted':
-                entrances_to_hint.update({'Inverted Dark Sanctuary': 'The dark sanctuary cave'})
-                entrances_to_hint.update({'Inverted Big Bomb Shop': 'The old hero\'s dark home'})
-                entrances_to_hint.update({'Inverted Links House': 'The old hero\'s light home'})
-            else:
-                entrances_to_hint.update({'Dark Sanctuary Hint': 'The dark sanctuary cave'})
-                entrances_to_hint.update({'Big Bomb Shop': 'The old bomb shop'})
-            if multiworld.worlds[player].options.entrance_shuffle != 'insanity':
-                entrances_to_hint.update(InsanityEntrances)
-                if multiworld.shuffle_ganon:
-                    if multiworld.worlds[player].options.mode == 'inverted':
-                        entrances_to_hint.update({'Inverted Pyramid Entrance': 'The extra castle passage'})
-                    else:
-                        entrances_to_hint.update({'Pyramid Ledge': 'The pyramid ledge'})
-            hint_count = 4 if multiworld.worlds[player].options.entrance_shuffle not in ['vanilla', 'dungeons_simple', 'dungeons_full',
-                                                            'dungeons_crossed'] else 0
-            for entrance in all_entrances:
-                if entrance.name in entrances_to_hint:
-                    if hint_count:
-                        this_hint = entrances_to_hint[entrance.name] + ' leads to ' + hint_text(
-                            entrance.connected_region) + '.'
-                        tt[hint_locations.pop(0)] = this_hint
-                        entrances_to_hint.pop(entrance.name)
-                        hint_count -= 1
-                    else:
-                        break
-
-            # Next we write a few hints for specific inconvenient locations. We don't make many because in entrance this is highly unpredictable.
-            locations_to_hint = InconvenientLocations.copy()
-            if multiworld.worlds[player].options.entrance_shuffle in ['vanilla', 'dungeons_simple', 'dungeons_full', 'dungeons_crossed']:
-                locations_to_hint.extend(InconvenientVanillaLocations)
-            local_random.shuffle(locations_to_hint)
-            hint_count = 3 if multiworld.worlds[player].options.entrance_shuffle not in ['vanilla', 'dungeons_simple', 'dungeons_full',
-                                                            'dungeons_crossed'] else 5
-            for location in locations_to_hint[:hint_count]:
-                if location == 'Swamp Left':
-                    if local_random.randint(0, 1):
-                        first_item = hint_text(multiworld.get_location('Swamp Palace - West Chest', player).item)
-                        second_item = hint_text(multiworld.get_location('Swamp Palace - Big Key Chest', player).item)
-                    else:
-                        second_item = hint_text(multiworld.get_location('Swamp Palace - West Chest', player).item)
-                        first_item = hint_text(multiworld.get_location('Swamp Palace - Big Key Chest', player).item)
-                    this_hint = ('The westmost chests in Swamp Palace contain ' + first_item + ' and ' + second_item + '.')
-                    tt[hint_locations.pop(0)] = this_hint
-                elif location == 'Mire Left':
-                    if local_random.randint(0, 1):
-                        first_item = hint_text(multiworld.get_location('Misery Mire - Compass Chest', player).item)
-                        second_item = hint_text(multiworld.get_location('Misery Mire - Big Key Chest', player).item)
-                    else:
-                        second_item = hint_text(multiworld.get_location('Misery Mire - Compass Chest', player).item)
-                        first_item = hint_text(multiworld.get_location('Misery Mire - Big Key Chest', player).item)
-                    this_hint = ('The westmost chests in Misery Mire contain ' + first_item + ' and ' + second_item + '.')
-                    tt[hint_locations.pop(0)] = this_hint
-                elif location == 'Tower of Hera - Big Key Chest':
-                    this_hint = 'Waiting in the Tower of Hera basement leads to ' + hint_text(
-                        multiworld.get_location(location, player).item) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-                elif location == 'Ganons Tower - Big Chest':
-                    this_hint = 'The big chest in Ganon\'s Tower contains ' + hint_text(
-                        multiworld.get_location(location, player).item) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-                elif location == 'Thieves\' Town - Big Chest':
-                    this_hint = 'The big chest in Thieves\' Town contains ' + hint_text(
-                        multiworld.get_location(location, player).item) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-                elif location == 'Ice Palace - Big Chest':
-                    this_hint = 'The big chest in Ice Palace contains ' + hint_text(
-                        multiworld.get_location(location, player).item) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-                elif location == 'Eastern Palace - Big Key Chest':
-                    this_hint = 'The antifairy guarded chest in Eastern Palace contains ' + hint_text(
-                        multiworld.get_location(location, player).item) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-                elif location == 'Sahasrahla':
-                    this_hint = 'Sahasrahla seeks a green pendant for ' + hint_text(
-                        multiworld.get_location(location, player).item) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-                elif location == 'Graveyard Cave':
-                    this_hint = 'The cave north of the graveyard contains ' + hint_text(
-                        multiworld.get_location(location, player).item) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-                else:
-                    this_hint = location + ' contains ' + hint_text(multiworld.get_location(location, player).item) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-
-            # Lastly we write hints to show where certain interesting items are.
-            items_to_hint = RelevantItems.copy()
-            if multiworld.worlds[player].options.small_key_shuffle.hints_useful:
-                items_to_hint |= item_name_groups["Small Keys"]
-            if multiworld.worlds[player].options.big_key_shuffle.hints_useful:
-                items_to_hint |= item_name_groups["Big Keys"]
-
-            if multiworld.worlds[player].options.hints == "full":
-                hint_count = len(hint_locations)  # fill all remaining hint locations with Item hints.
-            else:
-                hint_count = 5 if multiworld.worlds[player].options.entrance_shuffle not in ['vanilla', 'dungeons_simple', 'dungeons_full',
-                                                                'dungeons_crossed'] else 8
-            hint_count = min(hint_count, len(items_to_hint), len(hint_locations))
-            if hint_count:
-                locations = multiworld.find_items_in_locations(items_to_hint, player, True)
-                local_random.shuffle(locations)
-                # make locked locations less likely to appear as hint,
-                # chances are the lock means the player already knows.
-                locations.sort(key=lambda sorting_location: not sorting_location.locked)
-                for x in range(min(hint_count, len(locations))):
-                    this_location = locations.pop()
-                    this_hint = this_location.item.hint_text + ' can be found ' + hint_text(this_location) + '.'
-                    tt[hint_locations.pop(0)] = this_hint
-
-            if hint_locations:
-                # All remaining hint slots are filled with junk hints.
-                # It is done this way to ensure the same junk hint isn't selected twice.
-                junk_hints = junk_texts.copy()
-                local_random.shuffle(junk_hints)
-                for location, text in zip(hint_locations, junk_hints):
-                    tt[location] = text
+        return get_hint_text(multiworld, player, dest, ped_hint)
 
     # We still need the older hints of course. Those are done here.
 
@@ -2505,7 +2849,7 @@ def write_strings(rom: LocalRom, multiworld: MultiWorld, player: int):
     rom.write_bytes(0x76CC0, [byte for p in pointers for byte in [p & 0xFF, p >> 8 & 0xFF]])
 
 
-def set_inverted_mode(multiworld: MultiWorld, player: int, rom: LocalRom):
+def set_inverted_mode(multiworld: MultiWorld, player: int, rom: TokenRom):
     rom.write_byte(snes_to_pc(0x0283E0), 0xF0)  # residual portals
     rom.write_byte(snes_to_pc(0x02B34D), 0xF0)
     rom.write_byte(snes_to_pc(0x06DB78), 0x8B)
@@ -2907,14 +3251,150 @@ hash_alphabet = [
 ]
 
 
-class LttPDeltaPatch(worlds.Files.APDeltaPatch):
+class LttPDeltaPatch(worlds.Files.APProcedurePatch, worlds.Files.APTokenMixin):
     hash = LTTPJPN10HASH
     game = "A Link to the Past"
     patch_file_ending = ".aplttp"
+    procedure = [
+        ("apply_bsdiff4", ["basepatch.bsdiff4"]),
+        ("apply_tokens", ["token_patch.bin"]),
+        ("calc_snes_crc", []),
+    ]
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.encrypt_token_file = False
+        self.token_file_key: Optional[bytes] = None
+        self.ap_sprite_patches: list[dict[str, str | int | bool | None]] = []
+        self.ap_sprite_files: dict[str, bytes] = {}
+        self.boss_shuffle_patch: Optional[dict[str, object]] = None
+        self.race_rom_key: Optional[bytes] = None
+        self.z3pr_palette_patches: list[dict[str, str | int]] = []
 
     @classmethod
     def get_source_data(cls) -> bytes:
         return get_base_rom_bytes()
+
+    def add_ap_sprite_patch(self, patch_data: bytes, *, primary: bool, slot: Optional[int]) -> None:
+        h = hashlib.md5()
+        h.update(patch_data)
+        file_name = f"ap_sprite_{h.hexdigest()}.bsdiff4"
+        self.ap_sprite_files[file_name] = patch_data
+        self.ap_sprite_patches.append({
+            "file": file_name,
+            "primary": primary,
+            "slot": slot,
+        })
+
+    def add_boss_shuffle_patch(self, world: "ALTTPWorld") -> None:
+        mode = world.options.mode.current_key
+        gt_dungeon_name = "Ganons Tower" if mode != "inverted" else "Inverted Ganons Tower"
+        gt_dungeon = world.dungeons[gt_dungeon_name]
+        self.boss_shuffle_patch = {
+            "mode": mode,
+            "dungeons": {
+                "Eastern Palace": world.dungeons["Eastern Palace"].boss.enemizer_name,
+                "Desert Palace": world.dungeons["Desert Palace"].boss.enemizer_name,
+                "Tower of Hera": world.dungeons["Tower of Hera"].boss.enemizer_name,
+                "Palace of Darkness": world.dungeons["Palace of Darkness"].boss.enemizer_name,
+                "Swamp Palace": world.dungeons["Swamp Palace"].boss.enemizer_name,
+                "Skull Woods": world.dungeons["Skull Woods"].boss.enemizer_name,
+                "Thieves Town": world.dungeons["Thieves Town"].boss.enemizer_name,
+                "Ice Palace": world.dungeons["Ice Palace"].boss.enemizer_name,
+                "Misery Mire": world.dungeons["Misery Mire"].boss.enemizer_name,
+                "Turtle Rock": world.dungeons["Turtle Rock"].boss.enemizer_name,
+            },
+            "gt_bosses": {
+                "bottom": gt_dungeon.bosses["bottom"].enemizer_name,
+                "middle": gt_dungeon.bosses["middle"].enemizer_name,
+                "top": gt_dungeon.bosses["top"].enemizer_name,
+            },
+        }
+
+    def add_z3pr_palette_randomization(self, option_name: str, mode: str, seed: int) -> None:
+        self.z3pr_palette_patches.append({
+            "option_name": option_name,
+            "mode": mode,
+            "seed": seed,
+        })
+
+    def add_race_rom_encryption(self, multiworld: MultiWorld, player: int) -> None:
+        local_random = multiworld.worlds[player].random
+        self.race_rom_key = bytes(local_random.getrandbits(8 * 16).to_bytes(16, "big"))
+
+    def use_encrypted_token_file(self) -> None:
+        self.encrypt_token_file = True
+        if self.token_file_key is None:
+            self.token_file_key = os.urandom(16)
+
+    def get_procedure(self) -> list[tuple[str, list]]:
+        token_step = (
+            ("apply_encrypted_tokens", ["token_patch.bin.enc", "race_token_key.bin"])
+            if self.encrypt_token_file
+            else ("apply_tokens", ["token_patch.bin"])
+        )
+        procedure = [
+            ("apply_bsdiff4", ["basepatch.bsdiff4"]),
+            token_step,
+        ]
+        if self.ap_sprite_patches:
+            procedure.append(("apply_ap_sprites", ["ap_sprites.json"]))
+        if self.boss_shuffle_patch:
+            procedure.append(("apply_boss_shuffle", ["boss_shuffle.json"]))
+        if self.z3pr_palette_patches:
+            procedure.append(("apply_z3pr_palettes", ["z3pr_palettes.json"]))
+        if self.race_rom_key is not None:
+            procedure.append(("apply_race_rom_encryption", ["race_rom_key.bin"]))
+        procedure.append(("calc_snes_crc", []))
+        return procedure
+
+    def write_byte(self, address: int, value: int) -> None:
+        self.write_bytes(address, (value,))
+
+    def write_bytes(self, startaddress: int, values: Collection[SupportsIndex]) -> None:
+        self.write_token(worlds.Files.APTokenTypes.WRITE, startaddress, bytes(values))
+
+    def write_contents(self, opened_zipfile) -> None:
+        self.procedure = self.get_procedure()
+        if "basepatch.bsdiff4" not in self.files:
+            with open(local_path("data", "basepatch.bsdiff4"), "rb") as basepatch_file:
+                basepatch = basepatch_file.read()
+            self.write_file("basepatch.bsdiff4", basepatch)
+
+        token_data = self.get_token_binary()
+        if self.encrypt_token_file:
+            self.files.pop("token_patch.bin", None)
+            key = self.token_file_key
+            if key is None:
+                raise RuntimeError("Encrypted ALttP token patch requested without a token file key.")
+            self.write_file("token_patch.bin.enc", _require_xxtea().encrypt(token_data, key))
+            self.write_file("race_token_key.bin", key)
+        else:
+            self.files.pop("token_patch.bin.enc", None)
+            self.files.pop("race_token_key.bin", None)
+            self.write_file("token_patch.bin", token_data)
+        if self.boss_shuffle_patch:
+            self.write_file("boss_shuffle.json", json.dumps(self.boss_shuffle_patch).encode("utf-8"))
+        else:
+            self.files.pop("boss_shuffle.json", None)
+        if self.ap_sprite_patches:
+            self.write_file("ap_sprites.json", json.dumps(self.ap_sprite_patches).encode("utf-8"))
+            for file_name, patch_data in self.ap_sprite_files.items():
+                self.write_file(file_name, patch_data)
+        else:
+            self.files.pop("ap_sprites.json", None)
+            for file_name in list(self.files):
+                if file_name.startswith("ap_sprite_") and file_name.endswith(".bsdiff4"):
+                    self.files.pop(file_name, None)
+        if self.z3pr_palette_patches:
+            self.write_file("z3pr_palettes.json", json.dumps(self.z3pr_palette_patches).encode("utf-8"))
+        else:
+            self.files.pop("z3pr_palettes.json", None)
+        if self.race_rom_key is not None:
+            self.write_file("race_rom_key.bin", self.race_rom_key)
+        else:
+            self.files.pop("race_rom_key.bin", None)
+        super().write_contents(opened_zipfile)
 
 
 def get_base_rom_bytes(file_name: str = "") -> bytes:
