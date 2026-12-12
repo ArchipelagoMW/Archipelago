@@ -1,5 +1,6 @@
 import unittest
 from argparse import Namespace
+from collections import ChainMap
 from typing import Type, ClassVar
 
 from BaseClasses import CollectionState, MultiWorld
@@ -10,8 +11,9 @@ from . import setup_solo_multiworld
 from ..param import classvar_matrix
 
 
-@classvar_matrix(game=AutoWorldRegister.world_types.keys())
+@classvar_matrix(game=AutoWorldRegister.testable_worlds.keys())
 class ItemsTest(unittest.TestCase):
+    world_relevant = True
     game: ClassVar[str]
 
     def test_create_item(self):
@@ -86,8 +88,8 @@ class ItemsTest(unittest.TestCase):
         world_type = AutoWorldRegister.world_types[self.game]
         multiworld = setup_solo_multiworld(world_type)
         for item in multiworld.itempool:
-            self.assertIn(item.name, world_type.item_name_to_id)
-    
+            self.assertIn(item.name, ChainMap(world_type.item_name_to_id, archipelago.item_name_to_id))
+
     def test_item_links(self) -> None:
         """
         Tests item link creation by creating a multiworld of 2 worlds for every game and linking their items together.
@@ -121,6 +123,7 @@ class ItemsTest(unittest.TestCase):
             call_all(multiworld, "pre_fill")
             distribute_items_restrictive(multiworld)
             call_all(multiworld, "post_fill")
+            call_all(multiworld, "finalize_multiworld")
             self.assertTrue(multiworld.can_beat_game(CollectionState(multiworld)), f"seed = {multiworld.seed}")
 
         world_type = AutoWorldRegister.world_types[self.game]
@@ -133,7 +136,7 @@ class ItemsTest(unittest.TestCase):
         """Test that worlds don't modify the itempool after `create_items`"""
         gen_steps = ("generate_early", "create_regions", "create_items")
         additional_steps = ("set_rules", "connect_entrances", "generate_basic", "pre_fill")
-        excluded_games = ("Links Awakening DX", "Ocarina of Time", "SMZ3")
+        excluded_games = ("SMZ3",)
         if self.game in excluded_games:
             self.skipTest("excluded game")
         world_type = AutoWorldRegister.world_types[self.game]
@@ -147,8 +150,15 @@ class ItemsTest(unittest.TestCase):
 
     def test_locality_not_modified(self):
         """Test that worlds don't modify the locality of items after duplicates are resolved"""
-        gen_steps = ("generate_early", "create_regions", "create_items")
-        additional_steps = ("set_rules", "connect_entrances", "generate_basic", "pre_fill")
+        gen_steps = ("generate_early",)
+        additional_steps = (
+            "create_regions",
+            "create_items",
+            "set_rules",
+            "connect_entrances",
+            "generate_basic",
+            "pre_fill",
+        )
         world_type = AutoWorldRegister.world_types[self.game]
         multiworld = setup_solo_multiworld(world_type, gen_steps)
         local_items = multiworld.worlds[1].options.local_items.value.copy()

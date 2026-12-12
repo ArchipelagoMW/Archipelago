@@ -9,7 +9,12 @@ class DLCMusicPacks(OptionSet):
     """
     Choose which DLC Packs will be included in the pool of chooseable songs.
 
-    Note: The [Just As Planned] DLC contains all [Muse Plus] songs.
+    Muse Plus corresponds to the all non-time-limited song packs gained from [Muse Plus] dlc.
+
+    All other dlc packs are time-limited, and you may not have access to them. Please Check in game first before
+    applying these settings.
+
+    If you have the discontinued [Just As Planned] dlc, you can safely check all dlcs.
     """
     display_name = "DLC Packs"
     valid_keys = [dlc for dlc in MuseDashCollections.DLC]
@@ -39,7 +44,7 @@ class AdditionalSongs(Range):
     - The final song count may be lower due to other settings.
     """
     range_start = 15
-    range_end = 600  # Note will probably not reach this high if any other settings are done.
+    range_end = 800  # Note will probably not reach this high if any other settings are done.
     default = 40
     display_name = "Additional Song Count"
 
@@ -175,6 +180,13 @@ class ExcludeSongs(SongSet):
     """
     display_name = "Exclude Songs"
 
+class GoalSong(SongSet):
+    """
+    One of the selected songs will be guaranteed to show up as the final Goal Song.
+    - You must have the DLC enabled to play these songs.
+    - If no songs are chosen, then the song will be randomly chosen from the available songs.
+    """
+    display_name = "Goal Song"
 
 md_option_groups = [
     OptionGroup("Song Choice", [
@@ -182,6 +194,7 @@ md_option_groups = [
         StreamerModeEnabled,
         IncludeSongs,
         ExcludeSongs,
+        GoalSong,
     ]),
     OptionGroup("Difficulty", [
         GradeNeeded,
@@ -214,6 +227,7 @@ class MuseDashOptions(PerGameCommonOptions):
     death_link: DeathLink
     include_songs: IncludeSongs
     exclude_songs: ExcludeSongs
+    goal_song: GoalSong
 
     # Removed
     allow_just_as_planned_dlc_songs: Removed

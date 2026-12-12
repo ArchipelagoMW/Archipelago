@@ -19,7 +19,7 @@ from .options import PokemonRBOptions
 from .rom_addresses import rom_addresses
 from .text import encode_text
 from .rom import generate_output, PokemonRedProcedurePatch, PokemonBlueProcedurePatch
-from .pokemon import process_pokemon_data, process_move_data, verify_hm_moves
+from .pokemon import process_pokemon_data, process_move_data, rebuild_hm_mons_cache, verify_hm_moves
 from .encounters import process_pokemon_locations, process_trainer_data
 from .rules import set_rules
 from .level_scaling import level_scaling
@@ -101,6 +101,7 @@ class PokemonRedBlueWorld(World):
         self.type_chart = None
         self.local_poke_data = None
         self.local_move_data = None
+        self.local_hm_mons_cache = None
         self.local_tms = None
         self.learnsets = None
         self.trainer_name = None
@@ -252,6 +253,7 @@ class PokemonRedBlueWorld(World):
 
         process_move_data(self)
         process_pokemon_data(self)
+        rebuild_hm_mons_cache(self)
 
         self.dexsanity_table = [
             *(True for _ in range(round(self.options.dexsanity.value))),
@@ -629,7 +631,7 @@ class PokemonRedBlueWorld(World):
         if (combined_traps > 0 and
                 self.random.randint(1, 100) <= self.options.trap_percentage.value):
             return self.select_trap()
-        banned_items = item_groups["Unique"]
+        banned_items = item_groups["Unique"].copy()
         if (((not self.options.tea) or "Saffron City" not in [self.fly_map, self.town_map_fly_map])
                 and (not self.options.door_shuffle)):
             # under these conditions, you should never be able to reach the Copycat or Pokémon Tower without being
@@ -656,11 +658,20 @@ class PokemonRedBlueWorld(World):
         if self.options.dexsanity:
             mon_locations = {mon: set() for mon in poke_data.pokemon_data.keys()}
             for loc in location_data:
-                if loc.type in ["Wild Encounter", "Static Pokemon", "Legendary Pokemon", "Missable Pokemon"]:
+                if loc.type in ["Wild Encounter", "Static Pokemon", "Legendary Pokemon"]:
                     mon = self.multiworld.get_location(loc.name, self.player).item.name
-                    if mon.startswith("Static ") or mon.startswith("Missable "):
+                    if mon.startswith("Static "):
                         mon = " ".join(mon.split(" ")[1:])
-                    mon_locations[mon].add(loc.name.split(" -")[0])
+                    if "Wild" in loc.name or "Fishing" in loc.name or "Prize" in loc.name:
+                        encounter_label = loc.name.split(" -")[0]
+                    elif "Surf" in loc.name:
+                        encounter_label = f"{loc.name.split(' -')[0]} (Surf)"
+                    elif "Fake" in loc.name:
+                        encounter_label = f"{loc.name.split(' -')[0]} (Fake Pokeball)"
+                    else:
+                        split_loc_name = loc.name.split(" - ")
+                        encounter_label = f"{split_loc_name[0]} ({split_loc_name[1]})"
+                    mon_locations[mon].add(encounter_label)
             for i, mon in enumerate(mon_locations):
                 if self.dexsanity_table[i] and mon_locations[mon]:
                     hint_data[self.player][self.multiworld.get_location(f"Pokedex - {mon}", self.player).address] =\
@@ -713,7 +724,8 @@ class PokemonRedBlueWorld(World):
             "require_pokedex": self.options.require_pokedex.value,
             "area_1_to_1_mapping": self.options.area_1_to_1_mapping.value,
             "blind_trainers": self.options.blind_trainers.value,
-            "v5_update": True,
+            "game_version": self.options.game_version.value,
+            "exp_all": self.options.exp_all.value,
 
         }
         if self.options.type_chart_seed == "random" or self.options.type_chart_seed.value.isdigit():
