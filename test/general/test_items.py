@@ -87,6 +87,7 @@ class ItemsTest(unittest.TestCase):
         """Test that any created items in the itempool are in the datapackage"""
         world_type = AutoWorldRegister.world_types[self.game]
         multiworld = setup_solo_multiworld(world_type)
+        archipelago = AutoWorldRegister.world_types["Archipelago"]
         for item in multiworld.itempool:
             self.assertIn(item.name, ChainMap(world_type.item_name_to_id, archipelago.item_name_to_id))
 
