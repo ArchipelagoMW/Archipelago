@@ -1018,9 +1018,9 @@ def remaining_fill(multiworld: MultiWorld,
                    itempool: list[Item],
                    name: str = "Remaining",
                    move_unplaceable_to_start_inventory: bool = False,
-                   check_location_can_fill: bool = False) -> typing.List[Location]:
-    unplaced_items: typing.List[Item] = []
-    placements: typing.List[Location] = []
+                   check_location_can_fill: bool = False) -> list[Location]:
+    unplaced_items: list[Item] = []
+    placements: list[Location] = []
     swapped_items: Counter[tuple[int, str]] = Counter()
     total = min(len(itempool), len(locations))
     placed = 0
@@ -1289,16 +1289,16 @@ def distribute_items_restrictive(multiworld: MultiWorld,
 
     single_player = multiworld.players == 1 and not multiworld.groups
 
-    prioritylocations: typing.List[Location]
-    defaultlocations: typing.List[Location]
-    excludedlocations: typing.List[Location]
+    prioritylocations: list[Location]
+    defaultlocations: list[Location]
+    excludedlocations: list[Location]
     if not single_player:
         # this call will also sort the location list
         usefulitempool, filleritempool, excludedlocations, defaultlocations, prioritylocations = \
             distribute_local_nonprogression(multiworld, fill_locations, usefulitempool, filleritempool)
     else:
         # just sort the location list
-        locations: typing.Dict[LocationProgressType, typing.List[Location]] = {
+        locations: dict[LocationProgressType, list[Location]] = {
             loc_type: [] for loc_type in LocationProgressType}
 
         for loc in fill_locations:
@@ -1963,15 +1963,14 @@ def distribute_planned_blocks(multiworld: MultiWorld, plando_blocks: list[Plando
 
 
 def distribute_local_nonprogression(multiworld: MultiWorld,
-                                    fill_locations: typing.List[Location],
-                                    useful_itempool: typing.List[Item],
-                                    filler_itempool: typing.List[Item]) \
-        -> typing.Tuple[typing.List[Item], typing.List[Item], typing.List[Location],
-                        typing.List[Location], typing.List[Location]]:
+                                    fill_locations: list[Location],
+                                    useful_itempool: list[Item],
+                                    filler_itempool: list[Item]) \
+        -> tuple[list[Item], list[Item], list[Location], list[Location], list[Location]]:
     # call remaining_fill early on local items, but sort the list of locations filled this way to the back of the list
     # instead of popping them entirely
     # sort the location list
-    locations: typing.Dict[LocationProgressType, typing.List[Location]] = {
+    locations: dict[LocationProgressType, list[Location]] = {
         loc_type: [] for loc_type in LocationProgressType}
 
     for loc in fill_locations:
@@ -1983,26 +1982,26 @@ def distribute_local_nonprogression(multiworld: MultiWorld,
     # recombine
     fill_locations = [*excluded_locations, *default_locations, *priority_locations]
     # get all local item names
-    local_item_names_by_player_id: typing.Dict[int, typing.Set[str]] = \
+    local_item_names_by_player_id: dict[int, set[str]] = \
         {player_id: multiworld.worlds[player_id].options.local_items.value for player_id in multiworld.player_ids} | \
         {group_id: group["local_items"] for group_id, group in multiworld.groups.items()}
 
-    local_nonprogression_items: typing.List[Item] = []
+    local_nonprogression_items: list[Item] = []
     # filter out local filler
-    new_filler_itempool: typing.List[Item] = []
+    new_filler_itempool: list[Item] = []
     for item in filler_itempool:
         if item.name in local_item_names_by_player_id[item.player]:
             local_nonprogression_items.append(item)
         else:
             new_filler_itempool.append(item)
     # also filter out local useful items
-    new_useful_itempool: typing.List[Item] = []
+    new_useful_itempool: list[Item] = []
     for item in useful_itempool:
         if item.name in local_item_names_by_player_id[item.player]:
             local_nonprogression_items.append(item)
         else:
             new_useful_itempool.append(item)
-    fill_placements: typing.List[Location] = remaining_fill(multiworld, fill_locations, local_nonprogression_items,
+    fill_placements: list[Location] = remaining_fill(multiworld, fill_locations, local_nonprogression_items,
                                                        "Local non-progression placement", False, True)
     # if, somehow, there are still items, then error out, because there's no saving it
     if local_nonprogression_items:
@@ -2021,7 +2020,7 @@ def distribute_local_nonprogression(multiworld: MultiWorld,
     excluded_locations = locations[LocationProgressType.EXCLUDED]
 
     # sort the placement list
-    placements: typing.Dict[LocationProgressType, typing.List[Location]] = {
+    placements: dict[LocationProgressType, list[Location]] = {
         loc_type: [] for loc_type in LocationProgressType}
 
     for place in fill_placements:
