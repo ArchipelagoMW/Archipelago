@@ -41,7 +41,6 @@ Currently, the following games are supported:
 * Adventure
 * DLC Quest
 * Noita
-* Undertale
 * Bumper Stickers
 * Mega Man Battle Network 3: Blue Version
 * Muse Dash
@@ -64,7 +63,6 @@ Currently, the following games are supported:
 * Bomb Rush Cyberfunk
 * Aquaria
 * Yu-Gi-Oh! Ultimate Masters: World Championship Tournament 2006
-* A Hat in Time
 * Old School Runescape
 * Kingdom Hearts 1
 * Mega Man 2
@@ -85,6 +83,7 @@ Currently, the following games are supported:
 * Satisfactory
 * EarthBound
 * Mega Man 3
+* Gauntlet Legends
 
 For setup and instructions check out our [tutorials page](https://archipelago.gg/tutorial/).
 Downloads can be found at [Releases](https://github.com/ArchipelagoMW/Archipelago/releases), including compiled

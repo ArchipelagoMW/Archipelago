@@ -9,9 +9,6 @@
 # Adventure
 /worlds/adventure/ @JusticePS
 
-# A Hat in Time
-/worlds/ahit/ @CookieCat45
-
 # A Link to the Past
 /worlds/alttp/ @Berserker66
 
@@ -79,6 +76,9 @@
 
 # Final Fantasy Mystic Quest
 /worlds/ffmq/ @Alchav @wildham0
+
+# Gauntlet Legends
+/worlds/gl/ @jamesbrq
 
 # Heretic
 /worlds/heretic/ @Daivuk @KScl
@@ -209,7 +209,7 @@
 /worlds/subnautica/ @Berserker66
 
 # Terraria
-/worlds/terraria/ @Seldom-SE
+/worlds/terraria/ @desperandos101
 
 # Timespinner
 /worlds/timespinner/ @Jarno458
@@ -219,9 +219,6 @@
 
 # TUNIC
 /worlds/tunic/ @silent-destroyer @ScipioWright
-
-# Undertale
-/worlds/undertale/ @jonloveslegos
 
 # VVVVVV
 /worlds/v6/ @N00byKing
