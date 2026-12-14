@@ -1,10 +1,9 @@
-from logging import debug, error
+from logging import debug, error, info
 from typing import TYPE_CHECKING, Dict, List, Set, Tuple
 
 from BaseClasses import CollectionState, Item, Location, LocationProgressType
 
 from .data import static_logic as static_witness_logic
-from .data.utils import cast_not_none
 
 if TYPE_CHECKING:
     from . import WitnessWorld
@@ -57,42 +56,13 @@ def get_eligible_items_by_type_in_random_order(world: "WitnessWorld") -> Dict[st
     return eligible_early_items_by_type
 
 
-def grab_own_items_from_itempool(world: "WitnessWorld", itempool: List[Item], ids_to_find: Set[int]) -> List[Item]:
-    found_early_items = []
-
-    def keep_or_take_out(item: Item) -> bool:
-        if item.code not in ids_to_find:
-            return True  # Keep
-        ids_to_find.remove(item.code)
-        found_early_items.append(item)
-        return False  # Take out
-
+def find_own_items_with_indices_in_itempool(
+    world: "WitnessWorld", itempool: List[Item], ids_to_find: Set[int]
+) -> List[Tuple[int, Item]]:
     local_player = world.player
-    itempool[:] = [item for item in itempool if item.player != local_player or keep_or_take_out(item)]
-
-    return found_early_items
-
-
-def place_items_onto_locations(world: "WitnessWorld", items: List[Item],
-                               locations: List[Location]) -> Tuple[List[Item], List[Item]]:
-    fake_state = CollectionState(world.multiworld)
-
-    placed_items = []
-    unplaced_items = []
-
-    for item in items:
-        location = next(
-            (location for location in locations if location.can_fill(fake_state, item, check_access=False)),
-            None,
-        )
-        if location is not None:
-            location.place_locked_item(item)
-            placed_items.append(item)
-            locations.remove(location)
-        else:
-            unplaced_items.append(item)
-
-    return placed_items, unplaced_items
+    return [
+        (i, item) for i, item in enumerate(itempool) if item.player == local_player and item.code in ids_to_find
+    ]
 
 
 def place_early_items(world: "WitnessWorld", prog_itempool: List[Item], fill_locations: List[Location]) -> None:
@@ -102,50 +72,98 @@ def place_early_items(world: "WitnessWorld", prog_itempool: List[Item], fill_loc
     # Get a list of good early locations in a determinstic order
     eligible_early_locations = get_available_early_locations(world)
     # Get a list of good early items of each desired item type
-    eligible_early_items_by_type = get_eligible_items_by_type_in_random_order(world)
+    eligible_early_item_names_by_type = get_eligible_items_by_type_in_random_order(world)
 
-    if not eligible_early_items_by_type:
+    if not eligible_early_item_names_by_type:
         return
 
-    while any(eligible_early_items_by_type.values()) and eligible_early_locations:
-        # Get one item of each type
-        next_findable_items_dict = {
-            item_list.pop(): item_type
-            for item_type, item_list in eligible_early_items_by_type.items()
-            if item_list
-        }
+    # Get the ids of all eligible items from all categories
+    all_eligible_item_ids = {
+        world.item_name_to_id[item_name]
+        for item_list in eligible_early_item_names_by_type.values()
+        for item_name in item_list
+    }
 
-        # Get their IDs as a set
-        next_findable_item_ids = {world.item_name_to_id[item_name] for item_name in next_findable_items_dict}
+    # Find every eligible item in the itempool, by index
+    all_eligible_items_with_indices_in_itempool = find_own_items_with_indices_in_itempool(
+        world, prog_itempool, all_eligible_item_ids
+    )
 
-        # Grab items from itempool
-        found_early_items = grab_own_items_from_itempool(world, prog_itempool, next_findable_item_ids)
+    # Now that we have the locations, the eligible items, and the list of items by category, we do the actual placing.
+    placements = find_suitable_placements_for_items_by_category(
+        world,
+        all_eligible_items_with_indices_in_itempool,
+        eligible_early_locations,
+        eligible_early_item_names_by_type
+    )
 
-        # Bring found items back into Symbol -> Door -> Obelisk Key order
-        # The intent is that the Symbol is always on Tutorial Gate Open / generally that the order is predictable
-        correct_order = {item_name: i for i, item_name in enumerate(next_findable_items_dict)}
-        found_early_items.sort(key=lambda item: correct_order[item.name])
+    # Go in reverse so we can pop from the itempool by index
+    placements.sort(key=lambda location_item_and_item_index: location_item_and_item_index[2], reverse=True)
+    for placed_location, placed_item, placed_item_index in placements:
+        placed_location.place_locked_item(placed_item)
+        fill_locations.remove(placed_location)
+        prog_itempool.pop(placed_item_index)
 
-        # Place found early items on eligible early locations.
-        placed_items, unplaced_items = place_items_onto_locations(world, found_early_items, eligible_early_locations)
 
-        for item in placed_items:
-            debug(f"Placed early good item {item} on early location {item.location}.")
-            # Item type is satisfied
-            del eligible_early_items_by_type[next_findable_items_dict[item.name]]
-            fill_locations.remove(cast_not_none(item.location))
-        for item in unplaced_items:
-            debug(f"Could not find a suitable placement for item {item}.")
+def find_suitable_placements_for_items_by_category(
+    world: "WitnessWorld",
+    items: List[Tuple[int, Item]],
+    target_locations: List[Location],
+    item_names_by_category: Dict[str, List[str]],
+) -> List[Tuple[Location, Item, int]]:
+    # make a lookup by item name
+    all_eligible_items_with_indices_by_name: dict[str, List[tuple[int, Item]]] = {}
+    for index, item in items:
+        all_eligible_items_with_indices_by_name.setdefault(item.name, []).append((index, item))
 
-    unfilled_types = list(eligible_early_items_by_type)
-    if unfilled_types:
-        if not eligible_early_locations:
-            error(
-                f'Could not find a suitable location for "early good items" of types {unfilled_types} in '
-                f"{world.player_name}'s world. They are excluded or already contain plandoed items.\n"
-            )
+    # location.can_fill needs a CollectionState to be passed in, even when check_access is False.
+    fake_collection_state = CollectionState(world.multiworld)
+
+    placements: List[Tuple[Location, Item, int]] = []
+
+    for category, eligible_item_names in item_names_by_category.items():
+        if not eligible_item_names:
+            info(
+                "The Witness Early Good Item: ",
+                f"Category {category} was selected for player {world.player_name}, but the itempool has no eligible "
+                "items of this type (most likely due to player options).")
+            continue
+
+        for eligible_item_name in eligible_item_names:
+            if eligible_item_name not in all_eligible_items_with_indices_by_name:
+                continue
+
+            index, item = all_eligible_items_with_indices_by_name[eligible_item_name][0]
+
+            for location in target_locations:
+                if not location.can_fill(fake_collection_state, item, check_access=False):
+                    debug(
+                        "The Witness Early Good Item: "
+                        f"Could not place item {eligible_item_name} onto {location.name} for player {world.player} "
+                        f'as part of category "{category}".'
+                    )
+                    continue
+
+                # Remove item so it can't be placed again if it shows up in a future category
+                # (Items can't currently be part of multiple categories,
+                # but this is written to support that theoretical feature in the future)
+                all_eligible_items_with_indices_by_name[eligible_item_name].pop(0)
+                target_locations.remove(location)
+                placements.append((location, item, index))
+                break
+            else:
+                error(
+                    "The Witness Early Good Item: "
+                    f"Found no location that {eligible_item_name} could be placed on for player "
+                    f"{world.player_name}."
+                )
+                continue
+
+            break
         else:
             error(
-                f"Could not find any \"early good item\" of types {unfilled_types} in {world.player_name}'s world, "
-                "they were all plandoed elsewhere."
+                "The Witness Early Good Item: "
+                f"None of the items could be placed for category {category} for player {world.player_name}"
             )
+
+    return placements

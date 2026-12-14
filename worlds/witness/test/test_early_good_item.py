@@ -1,8 +1,11 @@
 from BaseClasses import ItemClassification, LocationProgressType
 from Fill import distribute_items_restrictive
 
+from ...generic.Rules import locality_rules
+from .. import WitnessWorld
 from ..data.utils import cast_not_none
 from ..test.bases import WitnessTestBase
+from .bases import WitnessMultiworldTestBase
 
 
 class TestEarlySymbolItemFalse(WitnessTestBase):
@@ -107,3 +110,46 @@ class TestEarlySymbolItemTrueButExcluded(WitnessTestBase):
             cast_not_none(gate_open.item).classification & ItemClassification.progression,
             "Tutorial Gate Open was excluded, yet it still received an early Symbol item.",
         )
+
+
+class TestEarlyGoodItemAllItemsNonLocal(WitnessMultiworldTestBase):
+    options_per_world = [
+        {
+            "shuffle_symbols": True,
+            "shuffle_doors": "off",
+            "shuffle_boat": False,
+            "shuffle_lasers": False,
+            "obelisk_keys": False,
+            "non_local_items": WitnessWorld.item_name_groups["Symbols"],
+        },
+        {
+            "shuffle_symbols": True,
+            "shuffle_doors": "off",
+            "shuffle_boat": False,
+            "shuffle_lasers": False,
+            "obelisk_keys": False,
+            # Leave out Progressive Dots
+            "non_local_items": WitnessWorld.item_name_groups["Symbols"] - {"Progressive Dots"},
+        }
+    ]
+
+    def test_early_good_item_non_local(self) -> None:
+        locality_rules(self.multiworld)
+
+        distribute_items_restrictive(self.multiworld)
+
+        gate_open_p1 = self.multiworld.get_location("Tutorial Gate Open", 1)
+
+        self.assertTrue(gate_open_p1.item is not None, "Somehow, no item got placed on Tutorial Gate Open for P1.")
+
+        self.assertFalse(
+            cast_not_none(gate_open_p1.item).classification & ItemClassification.progression,
+            "All progression items were non-local, yet Tutorial Gate Open received an early Symbol item.",
+        )
+
+        gate_open_p2 = self.multiworld.get_location("Tutorial Gate Open", 2)
+
+        self.assertTrue(gate_open_p2.item is not None, "Somehow, no item got placed on Tutorial Gate Open for P2.")
+
+        self.assertEqual(gate_open_p2.item.name, "Progressive Dots")
+        self.assertEqual(gate_open_p2.item.player, 2)
