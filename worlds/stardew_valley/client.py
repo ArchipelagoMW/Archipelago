@@ -5,6 +5,7 @@ import re
 import Utils
 from BaseClasses import CollectionState, Location
 from NetUtils import JSONMessagePart
+
 from . import StardewValleyWorld
 from .logic.logic import StardewLogic
 from .stardew_rule.rule_explain import explain, ExplainMode, RuleExplanation
@@ -37,7 +38,8 @@ def cmd_explain(world: StardewValleyWorld, target_name: str, state: CollectionSt
             rule = logic.region.can_reach_location(result)
         expl = explain(rule, state, expected=expected, mode=ExplainMode.CLIENT)
         world.previous_explanation = expl
-        return parse_explanation(expl)
+        parsed_explanation = parse_explanation(expl)
+        return parsed_explanation
     else:
         return [{"type": "color", "color": "salmon", "text": response}]
 
@@ -54,22 +56,19 @@ def cmd_more(world: StardewValleyWorld, index: str, state: CollectionState) -> l
         return [{"type": "text", "text": "Which previous rule do you want to be explained?"}]
 
     world.previous_explanation = expl
-    return parse_explanation(expl)
+    parsed_explanation = parse_explanation(expl)
+    return parsed_explanation
 
 
-def parse_explanation(explanation: RuleExplanation) -> list[list[JSONMessagePart]]:
+def parse_explanation(explanation: RuleExplanation) -> list[JSONMessagePart]:
     # Split the explanation in parts, by isolating all the delimiters, being \(, \), & , -> , | , \d+x , \[ , \] , \(\w+\), \n\s*
     result_regex = r"\s*(\(|\)| & | -> | \| |\d+x | \[|\](?: ->)?\s*| \(\w+\)|\n)"
     splits = re.split(result_regex, str(explanation).strip())
 
     messages = []
-    contents = []
-    content_length = 0
     for s in splits:
         if len(s) == 0:
             continue
-
-        content_length += len(s)
 
         if s == "True":
             messages.append({"type": "color", "color": "green", "text": s})
@@ -102,13 +101,5 @@ def parse_explanation(explanation: RuleExplanation) -> list[list[JSONMessagePart
                 messages.append({"text": s, "type": "text"})
         else:
             messages.append({"text": s, "type": "text"})
-
-        if content_length > 5000 and s.endswith("\n"):
-            contents[-1]["text"] = contents[-1]["text"][:-1]
-            messages.append(contents)
-            contents = []
-            content_length = 0
-
-    messages.append(contents)
 
     return messages
