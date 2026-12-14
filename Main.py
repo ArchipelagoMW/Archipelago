@@ -375,6 +375,13 @@ def main(args, seed=None, baked_server_options: dict[str, object] | None = None)
                 future.result()
 
         if args.spoiler > 1:
+            nszipfilename = output_path(f"AP_{multiworld.seed_name}_no_spoiler.zip")
+            logger.info(f"Creating spoilerless archive at {nszipfilename}")
+            with zipfile.ZipFile(nszipfilename, mode="w", compression=zipfile.ZIP_DEFLATED,
+                                compresslevel=9) as zf:
+                for file in os.scandir(temp_dir):
+                    zf.write(file.path, arcname=file.name)
+
             logger.info('Calculating playthrough.')
             multiworld.spoiler.create_playthrough(create_paths=args.spoiler > 2)
 
@@ -387,6 +394,12 @@ def main(args, seed=None, baked_server_options: dict[str, object] | None = None)
                              compresslevel=9) as zf:
             for file in os.scandir(temp_dir):
                 zf.write(file.path, arcname=file.name)
+
+        if args.spoiler > 1:
+            try:
+                os.remove(nszipfilename) # pyright: ignore[reportPossiblyUnboundVariable]
+            except OSError:
+                pass  # The user is probably using it, it's fine.
 
     logger.info('Done. Enjoy. Total Time: %s', time.perf_counter() - start)
     return multiworld
