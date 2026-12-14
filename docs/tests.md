@@ -128,7 +128,7 @@ You can run ModuleUpdate.py by right-clicking ModuleUpdate.py and selecting `Run
 After running ModuleUpdate.py you may still get a `ModuleNotFoundError: No module named 'flask'` for the webhost tests. 
 If this happens, run WebHost.py by right-clicking it and selecting `Run 'WebHost'`. Make sure to press enter when prompted. 
 Unless you configured PyCharm to use pytest as a test runner, you may get import failures. To solve this, 
-edit the run configuration, and set the working directory to the Archipelago directory which contains all the project files. 
+edit the run configuration, and set the working directory to the Archipelago directory which contains all the project files. If it then says `ModuleNotFoundError: No module named 'pytest'`, you can press the `Install Package` button below it to install.
 
 If you only want to run your world's defined tests, repeat the steps for the test directory within your world.
 Your working directory should be the root Archipelago directory and the script should be the 
@@ -155,7 +155,7 @@ AP_TEST_WORLDS=apquest pytest
 ```
 
 Pass several worlds with a comma, e.g. `AP_TEST_WORLDS=apquest,pokemon_emerald`. Add
-`--continue-on-collection-errors` if your environment is missing the webhost requirements (`flask`, etc.).
+`--continue-on-collection-errors` if your environment is missing the webhost requirements (`flask`, etc.) or run WebHost.py as explained above.
 
 #### Running Tests Multithreaded
 
