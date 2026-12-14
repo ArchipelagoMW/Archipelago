@@ -988,16 +988,18 @@ class Sc2ItemDict(OptionCounter, VerifyKeys, Mapping[str, int]):
         self.value = new_value
         for item_name in self.value:
             if item_name not in world.item_names:
-                picks = get_fuzzy_results(
-                    item_name,
-                    list(world.item_names) + list(item_groups.ItemGroupNames.get_all_group_names()),
-                    limit=1,
-                )
-                raise Exception(
-                    f"Item {item_name} from option {self} "
-                    f"is not a valid item name from {world.game}. "
-                    f"Did you mean '{picks[0][0]}' ({picks[0][1]}% sure)"
-                )
+                from worlds.generic import GenericWorld
+                if item_name not in GenericWorld.item_names:
+                    picks = get_fuzzy_results(
+                        item_name,
+                        list(world.item_names) + list(item_groups.ItemGroupNames.get_all_group_names()),
+                        limit=1,
+                    )
+                    raise Exception(
+                        f"Item {item_name} from option {self} "
+                        f"is not a valid item name from {world.game}. "
+                        f"Did you mean '{picks[0][0]}' ({picks[0][1]}% sure)"
+                    )
 
     def get_option_name(self, value):
         return ", ".join(f"{key}: {v}" for key, v in value.items())
