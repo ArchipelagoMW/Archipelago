@@ -674,6 +674,7 @@ class Context:
         archipelago_location_names = self.location_names["Archipelago"]
         for game in [game_name for game_name in self.reduced_games_package if game_name != "Archipelago"]:
             # Add Archipelago items and locations to each data package.
+            self.all_item_and_group_names[game].update(archipelago_item_names.values())
             self.item_names[game].update(archipelago_item_names)
             self.location_names[game].update(archipelago_location_names)
 
@@ -1232,7 +1233,7 @@ def send_items_to(ctx: Context, team: int, target_slot: int, *items: NetworkItem
             get_received_items(ctx, team, target, True).append(item)
 
 
-def update_additional_hints(ctx: Context, team: int, player: int):
+def update_additional_hints(ctx: Context, team: int, player: int, broadcast: bool = True):
     free_hints = 0.0
     start_inventory = get_start_inventory(ctx, player, True)
     items = get_received_items(ctx, team, player, True)
@@ -1243,10 +1244,11 @@ def update_additional_hints(ctx: Context, team: int, player: int):
         free_hints += full_hints + (half_hints / 2)
     if ctx.additional_hints[team, player] != free_hints:
         ctx.additional_hints[team, player] = free_hints
-        ctx.broadcast(ctx.clients[team][player], [{
-            "cmd": "RoomUpdate",
-            "hint_points": get_slot_points(ctx, team, player)
-        }])
+        if broadcast:
+            ctx.broadcast(ctx.clients[team][player], [{
+                "cmd": "RoomUpdate",
+                "hint_points": get_slot_points(ctx, team, player)
+            }])
 
 
 def register_location_checks(ctx: Context, team: int, slot: int, locations: typing.Iterable[int],
@@ -2043,6 +2045,7 @@ async def process_client_cmd(ctx: Context, client: Client, args: dict):
             client.no_locations = bool(client.tags & _non_game_messages.keys())
             # set NoText for old PopTracker clients that predate the tag to save traffic
             client.no_text = "NoText" in client.tags or ("PopTracker" in client.tags and client.version < (0, 5, 1))
+            update_additional_hints(ctx, client.team, client.slot, False)
             connected_packet = {
                 "cmd": "Connected",
                 "team": client.team, "slot": client.slot,
