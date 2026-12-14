@@ -1974,7 +1974,7 @@ def get_slot_points(ctx: Context, team: int, slot: int) -> int:
     total_locations = sum(len(ctx.locations[target_slot]) for target_slot in ctx.slot_info)
     return (ctx.location_check_points * len(ctx.location_checks[team, slot]) +
             math.floor(ctx.additional_hints[team, slot] * ctx.get_hint_cost(slot)) +
-            (math.floor(((checked_locations // total_locations) * 100) * ctx.bonus_hint_percent)) -
+            (math.floor(((checked_locations / total_locations) * 100) * ctx.bonus_hint_percent)) -
             ctx.get_hint_cost(slot) * ctx.hints_used[team, slot])
 
 
