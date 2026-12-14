@@ -47,7 +47,7 @@ class TestResolvePlayerName(unittest.TestCase):
 
 class TestSayLength(unittest.IsolatedAsyncioTestCase):
     async def say(self, text: str) -> tuple[AsyncMock, MagicMock]:
-        ctx = Context("", 0, "", "", 0, 0, False)
+        ctx = Context("", 0, "", "", 0, 0, 0, False)
         ctx.send_msgs = send_msgs = AsyncMock()
         client = Client(MagicMock(), ctx)
         client.auth = True
