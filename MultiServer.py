@@ -1170,6 +1170,7 @@ def get_start_inventory(ctx: Context, player: int, remote_start_inventory: bool)
 def send_new_items(ctx: Context):
     for team, clients in ctx.clients.items():
         for slot, clients in clients.items():
+            update_additional_hints(ctx, team, slot)
             for client in clients:
                 if client.no_items:
                     continue
@@ -1230,15 +1231,23 @@ def send_items_to(ctx: Context, team: int, target_slot: int, *items: NetworkItem
                 get_received_items(ctx, team, target, False).append(item)
             get_received_items(ctx, team, target, True).append(item)
 
-def update_additional_hints(ctx: Context, players: typing.List[team_slot]):
-    for team, player in players:
-        free_hints = 0.0
-        hint_items = [item for item in get_received_items(ctx, team, player, True) if item.item in (-2, -3)]
-        if hint_items:
-            full_hints = sum(item.item == -2 for item in hint_items)
-            half_hints = sum(item.item == -3 for item in hint_items)
-            free_hints += full_hints + (half_hints / 2)
+
+def update_additional_hints(ctx: Context, team: int, player: int):
+    free_hints = 0.0
+    start_inventory = get_start_inventory(ctx, player, True)
+    items = get_received_items(ctx, team, player, True)
+    hint_items = [item for item in start_inventory + items if item.item in (-2, -3)]
+    if hint_items:
+        full_hints = sum(item.item == -2 for item in hint_items)
+        half_hints = sum(item.item == -3 for item in hint_items)
+        free_hints += full_hints + (half_hints / 2)
+    if ctx.additional_hints[team, player] != free_hints:
         ctx.additional_hints[team, player] = free_hints
+        ctx.broadcast(ctx.clients[team][player], [{
+            "cmd": "RoomUpdate",
+            "hint_points": get_slot_points(ctx, team, player)
+        }])
+
 
 def register_location_checks(ctx: Context, team: int, slot: int, locations: typing.Iterable[int],
                              count_activity: bool = True):
@@ -1246,7 +1255,6 @@ def register_location_checks(ctx: Context, team: int, slot: int, locations: typi
     new_locations = set(locations) - ctx.location_checks[team, slot]
     new_locations.intersection_update(slot_locations)  # ignore location IDs unknown to this multidata
     if new_locations:
-        receiving_players = []
         if count_activity:
             ctx.client_activity_timers[team, slot] = datetime.datetime.now(datetime.timezone.utc)
 
@@ -1271,14 +1279,12 @@ def register_location_checks(ctx: Context, team: int, slot: int, locations: typi
                 ctx.broadcast_team(team, info_texts)
                 info_texts.clear()
             info_texts.append(json_format_send_event(new_item, target_player))
-            receiving_players.append((team, target_player))
         ctx.broadcast_team(team, info_texts)
         del info_texts
         del sortable
 
         ctx.location_checks[team, slot] |= new_locations
         send_new_items(ctx)
-        update_additional_hints(ctx, receiving_players)
         ctx.broadcast(ctx.clients[team][slot], [{
             "cmd": "RoomUpdate",
             "hint_points": get_slot_points(ctx, team, slot),
@@ -2536,7 +2542,6 @@ class ServerCommandProcessor(CommonCommandProcessor):
                 send_items_to(self.ctx, team, slot, *new_items)
 
                 send_new_items(self.ctx)
-                update_additional_hints(self.ctx, [(team, slot)])
                 self.ctx.broadcast_text_all(
                     'Cheat console: sending ' + ('' if amount == 1 else f'{amount} of ') +
                     f'"{item_name}" to {self.ctx.get_aliased_name(team, slot)}')
