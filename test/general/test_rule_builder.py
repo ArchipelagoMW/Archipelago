@@ -126,6 +126,8 @@ class RuleBuilderTestCase(unittest.TestCase):
             def get_filler_item_name(self) -> str:
                 return "Filler"
 
+        # Shouldn't be picked up by other tests
+        del AutoWorldRegister.testable_worlds[GAME_NAME]
         self.world_cls = RuleBuilderWorld
 
 

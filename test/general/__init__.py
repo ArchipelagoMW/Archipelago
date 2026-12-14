@@ -2,8 +2,10 @@ from argparse import Namespace
 from typing import Any, List, Optional, Tuple, Type
 
 from BaseClasses import CollectionState, Item, ItemClassification, Location, MultiWorld, Region
-from worlds import network_data_package
+from worlds import network_data_package, load_world_sources
 from worlds.AutoWorld import World, WebWorld, call_all
+
+load_world_sources()
 
 gen_steps = (
     "generate_early",
