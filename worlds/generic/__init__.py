@@ -51,6 +51,6 @@ class GenericWorld(World):
         self.multiworld.player_types[self.player] = SlotType.spectator  # mark as spectator
 
     def create_item(self, name: str) -> Item:
-        if name == "Nothing":
-            return Item(name, ItemClassification.filler, -1, self.player)
+        if name in self.item_name_to_id:
+            return Item(name, ItemClassification.filler, self.item_name_to_id[name], self.player)
         raise InvalidItemError(name)
