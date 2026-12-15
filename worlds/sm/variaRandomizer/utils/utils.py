@@ -185,7 +185,6 @@ class PresetLoader(object):
                 Settings.SettingsDict[player].hellRuns[hellRun] = Settings.hellRunPresets[hellRun][self.params['Settings'][hellRun]]
 
         # Controller
-        # TODO: testgen with modified controllers to see what happens
         for button in self.params['Controller']:
             if isButton(button):
                 setattr(Controller.ControllerDict[player], button, self.params['Controller'][button])
