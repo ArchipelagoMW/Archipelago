@@ -34,7 +34,7 @@ class Helpers(object):
         return result
 
     def energyReserveCountOkHellRun(self, hellRunName, mult=1.0):
-        difficulties = Settings.hellRuns[hellRunName]
+        difficulties = Settings.SettingsDict[self.smbm.player].hellRuns[hellRunName]
         result = self.energyReserveCountOkDiff(difficulties, mult)
 
         if result == True:
@@ -78,7 +78,7 @@ class Helpers(object):
 
     # higher values for mult means room is that much "easier" (HP mult)
     def energyReserveCountOkHardRoom(self, roomName, mult=1.0):
-        difficulties = Settings.hardRooms[roomName]
+        difficulties = Settings.SettingsDict[self.smbm.player].hardRooms[roomName]
         (dmgRed, items) = self.getDmgReduction()
         mult *= dmgRed
         result = self.energyReserveCountOkDiff(difficulties, mult)
@@ -574,7 +574,7 @@ class Helpers(object):
 
         # print('RIDLEY', ammoMargin, secs)
         (diff, defenseItems) = self.computeBossDifficulty(ammoMargin, secs,
-                                                          Settings.bossesDifficulty['Ridley'])
+                                                          Settings.SettingsDict[self.smbm.player].bossesDifficulty['Ridley'])
         if (sm.onlyBossLeft):
             diff = 1
         if diff < 0:
@@ -590,7 +590,7 @@ class Helpers(object):
             return smboolFalse
         #print('KRAID True ', ammoMargin, secs)
         (diff, defenseItems) = self.computeBossDifficulty(ammoMargin, secs,
-                                                          Settings.bossesDifficulty['Kraid'])
+                                                          Settings.SettingsDict[self.smbm.player].bossesDifficulty['Kraid'])
         if (sm.onlyBossLeft):
             diff = 1
         if diff < 0:
@@ -622,7 +622,7 @@ class Helpers(object):
         # print('DRAY', ammoMargin, secs)
         if ammoMargin > 0:
             (diff, defenseItems) = self.computeBossDifficulty(ammoMargin, secs,
-                                                              Settings.bossesDifficulty['Draygon'])
+                                                              Settings.SettingsDict[self.smbm.player].bossesDifficulty['Draygon'])
             if diff < 0:
                 fight = smboolFalse
             else:
@@ -664,7 +664,7 @@ class Helpers(object):
             return smboolFalse
         # print('PHANTOON', ammoMargin, secs)
         (difficulty, defenseItems) = self.computeBossDifficulty(ammoMargin, secs,
-                                                                Settings.bossesDifficulty['Phantoon'])
+                                                                Settings.SettingsDict[self.smbm.player].bossesDifficulty['Phantoon'])
         if difficulty < 0:
             return smboolFalse
         hasCharge = sm.canFireChargedShots()
@@ -725,7 +725,7 @@ class Helpers(object):
             return smboolFalse
         # print('MB2', ammoMargin, secs)
         #print("ammoMargin: {}, secs: {}, settings: {}, energyDiff: {}".format(ammoMargin, secs, Settings.bossesDifficulty['MotherBrain'], energyDiff))
-        (diff, defenseItems) = self.computeBossDifficulty(ammoMargin, secs, Settings.bossesDifficulty['MotherBrain'], energyDiff)
+        (diff, defenseItems) = self.computeBossDifficulty(ammoMargin, secs, Settings.SettingsDict[self.smbm.player].bossesDifficulty['MotherBrain'], energyDiff)
         if (sm.onlyBossLeft):
             diff = 1
         if diff < 0:
@@ -840,7 +840,7 @@ class Bosses:
     @staticmethod
     def Golden4():
         return ['Draygon', 'Kraid', 'Phantoon', 'Ridley']
-    
+
     @staticmethod
     def miniBosses():
         return ['SporeSpawn', 'Crocomire', 'Botwoon', 'GoldenTorizo']
@@ -861,7 +861,7 @@ class Bosses:
                          Bosses.bossDead(smbm, 'Phantoon'),
                          Bosses.bossDead(smbm, 'Draygon'),
                          Bosses.bossDead(smbm, 'Ridley'))
-    
+
     @staticmethod
     def allMiniBossesDead(smbm):
         return smbm.wand(Bosses.bossDead(smbm, 'SporeSpawn'),
