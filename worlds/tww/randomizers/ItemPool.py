@@ -128,7 +128,7 @@ def get_pool_core(world: "TWWWorld") -> tuple[list[str], list[str]]:
     excluded_locations = world.progress_locations.intersection(world.options.exclude_locations)
     pool.extend([world.get_filler_item_name() for _ in excluded_locations])
 
-    # The remaining of items left to place should be the same as the number of non-excluded locations in the world.
+    # The number of items left to place should be the same as the number of non-excluded locations in the world.
     nonexcluded_locations = [
         location
         for location in world.multiworld.get_locations(world.player)
