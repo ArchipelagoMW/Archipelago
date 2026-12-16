@@ -20,9 +20,11 @@ class EarlySmallLothricBanner(Choice):
 class TransposingKilnOption(Choice):
     """How much the Transposing Kiln gates progression.
 
-    - **Early Local:** Places it early in your world. Tracker may block Road of Sacrifice items
-      if you don't pick it up (Same as the old version).
+    - **Early Local:** Places it early in your world.
+      If using a tracker, later items may be blocked until you pick it up.
+      
     - **Early Global:** Places The Transposing Kiln early in any world. 
+    
     - **Rando:** Same as Early Global, but without the early placement priority.
     """
     display_name = "Transposing Kiln"
@@ -35,9 +37,11 @@ class TransposingKilnOption(Choice):
 class PyromancyFlameOption(Choice):
     """Pyromancy Flame location
 
-    - **Early Local:** Places it early in your world. Tracker may block Road of Sacrifice items
-      if you don't pick it up (Same as the old version).
+    - **Early Local:** Places it early in your world.
+      If using a tracker, later items may be blocked until you pick it up.
+      
     - **Early Global:** Places the Pyromancy Flame early in any world. 
+    
     - **Rando:** Same as Early Global, but without the early placement priority.
     """
     display_name = "Pyromancy Flame"
