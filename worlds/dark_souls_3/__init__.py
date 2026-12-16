@@ -419,9 +419,9 @@ class DarkSouls3World(World):
         if (
             self.options.randomize_weapon_level != "none"
             and data.category.upgrade_level
-            # Because we require the Pyromancy Flame to be available early, don't upgrade it so it
-            # doesn't get shuffled around by weapon smoothing.
-            and data.name != "Pyromancy Flame"
+            # Don't upgrade the Pyromancy Flame when its option is set to "rando", so it doesn't
+            # get shuffled around by weapon smoothing. In the early modes it stays levelable.
+            and (self.options.pyromancy_flame != "rando" or data.name != "Pyromancy Flame")
         ):
             # if the user made an error and set a min higher than the max we default to the max
             max_5 = self.options.max_levels_in_5.value
@@ -585,7 +585,6 @@ class DarkSouls3World(World):
             and state.has("Cinders of a Lord - Yhorm the Giant", self.player)
             and state.has("Cinders of a Lord - Aldrich", self.player)
             and state.has("Cinders of a Lord - Lothric Prince", self.player)
-            and state.has("Transposing Kiln", self.player)
         ))
 
         if self.options.late_basin_of_vows:
@@ -593,10 +592,12 @@ class DarkSouls3World(World):
                 state.has("Small Lothric Banner", self.player)
                 # Make sure these are actually available early.
                 and (
-                    "Transposing Kiln" not in randomized_items
+                    self.options.transposing_kiln != "early_local"
+                    or "Transposing Kiln" not in randomized_items
                     or state.has("Transposing Kiln", self.player)
                 ) and (
-                    "Pyromancy Flame" not in randomized_items
+                    self.options.pyromancy_flame != "early_local"
+                    or "Pyromancy Flame" not in randomized_items
                     or state.has("Pyromancy Flame", self.player)
                 )
                 # This isn't really necessary, but it ensures that the game logic knows players will
@@ -660,10 +661,12 @@ class DarkSouls3World(World):
                 state.has("Small Lothric Banner", self.player)
                 # Make sure these are actually available early.
                 and (
-                    "Transposing Kiln" not in randomized_items
+                    self.options.transposing_kiln != "early_local"
+                    or "Transposing Kiln" not in randomized_items
                     or state.has("Transposing Kiln", self.player)
                 ) and (
-                    "Pyromancy Flame" not in randomized_items
+                    self.options.pyromancy_flame != "early_local"
+                    or "Pyromancy Flame" not in randomized_items
                     or state.has("Pyromancy Flame", self.player)
                 )
                 # This isn't really necessary, but it ensures that the game logic knows players will
@@ -1278,15 +1281,27 @@ class DarkSouls3World(World):
         """Adds rules to make sure specific items are available early."""
 
         if "Pyromancy Flame" in randomized_items:
-            # Make this available early because so many items are useless without it.
-            self._add_entrance_rule("Road of Sacrifices", "Pyromancy Flame")
-            self._add_entrance_rule("Consumed King's Garden", "Pyromancy Flame")
-            self._add_entrance_rule("Grand Archives", "Pyromancy Flame")
+            if self.options.pyromancy_flame == "early_local":
+                # Make this available early because so many items are useless without it.
+                self._add_entrance_rule("Road of Sacrifices", "Pyromancy Flame")
+                self._add_entrance_rule("Consumed King's Garden", "Pyromancy Flame")
+                self._add_entrance_rule("Lothric Castle", "Pyromancy Flame")
+                self.multiworld.local_early_items[self.player]["Pyromancy Flame"] = 1
+            elif self.options.pyromancy_flame == "early_global":
+                # Don't require this anywhere so it can never block the tracker; just bias its
+                # placement towards early spheres.
+                self.multiworld.early_items[self.player]["Pyromancy Flame"] = 1
         if "Transposing Kiln" in randomized_items:
-            # Make this available early so players can make use of their boss souls.
-            self._add_entrance_rule("Road of Sacrifices", "Transposing Kiln")
-            self._add_entrance_rule("Consumed King's Garden", "Transposing Kiln")
-            self._add_entrance_rule("Grand Archives", "Transposing Kiln")
+            if self.options.transposing_kiln == "early_local":
+                # Make this available early so players can make use of their boss souls.
+                self._add_entrance_rule("Road of Sacrifices", "Transposing Kiln")
+                self._add_entrance_rule("Consumed King's Garden", "Transposing Kiln")
+                self._add_entrance_rule("Lothric Castle", "Transposing Kiln")
+                self.multiworld.local_early_items[self.player]["Transposing Kiln"] = 1
+            elif self.options.transposing_kiln == "early_global":
+                # Don't require this anywhere so it can never block the tracker; just bias its
+                # placement towards early spheres.
+                self.multiworld.early_items[self.player]["Transposing Kiln"] = 1
         # Make this available pretty early 
         if "Small Lothric Banner" in randomized_items:
             if self.options.early_banner == "early_global":
