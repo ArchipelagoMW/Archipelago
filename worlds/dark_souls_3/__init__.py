@@ -42,7 +42,7 @@ class DarkSouls3World(World):
     they can use to fight their enemies.
     """
 
-    game = "Dark Souls III B"
+    game = "Dark Souls III"
     options: DarkSouls3Options
     options_dataclass = DarkSouls3Options
     web = DarkSouls3Web()
@@ -109,9 +109,9 @@ class DarkSouls3World(World):
 
         # Inform Universal Tracker where Yhorm is being randomized to.
         if hasattr(self.multiworld, "re_gen_passthrough"):
-            if "Dark Souls III B" in self.multiworld.re_gen_passthrough:
-                if self.multiworld.re_gen_passthrough["Dark Souls III B"]["options"]["randomize_enemies"]:
-                    yhorm_data = self.multiworld.re_gen_passthrough["Dark Souls III B"]["yhorm"]
+            if "Dark Souls III" in self.multiworld.re_gen_passthrough:
+                if self.multiworld.re_gen_passthrough["Dark Souls III"]["options"]["randomize_enemies"]:
+                    yhorm_data = self.multiworld.re_gen_passthrough["Dark Souls III"]["yhorm"]
                     for boss in all_bosses:
                         if yhorm_data.startswith(boss.name):
                             self.yhorm_location = boss
@@ -1500,8 +1500,8 @@ class DarkSouls3World(World):
                     locations = [loc for loc in sphere if loc.item.name in names]
 
                     # Check the game, not the player, because we know how to sort within regions for DS3
-                    offworld = ds3_world._shuffle([loc for loc in locations if loc.game != "Dark Souls III B"])
-                    onworld = sorted((loc for loc in locations if loc.game == "Dark Souls III B"),
+                    offworld = ds3_world._shuffle([loc for loc in locations if loc.game != "Dark Souls III"])
+                    onworld = sorted((loc for loc in locations if loc.game == "Dark Souls III"),
                                      key=lambda loc: loc.data.region_value)
                     # Give offworld regions the last (best) items within a given sphere
                     sorted_spheres.extend(onworld)
