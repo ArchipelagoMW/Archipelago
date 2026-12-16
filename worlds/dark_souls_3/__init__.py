@@ -42,7 +42,7 @@ class DarkSouls3World(World):
     they can use to fight their enemies.
     """
 
-    game = "Dark Souls III"
+    game = "Dark Souls III B"
     options: DarkSouls3Options
     options_dataclass = DarkSouls3Options
     web = DarkSouls3Web()
@@ -109,9 +109,9 @@ class DarkSouls3World(World):
 
         # Inform Universal Tracker where Yhorm is being randomized to.
         if hasattr(self.multiworld, "re_gen_passthrough"):
-            if "Dark Souls III" in self.multiworld.re_gen_passthrough:
-                if self.multiworld.re_gen_passthrough["Dark Souls III"]["options"]["randomize_enemies"]:
-                    yhorm_data = self.multiworld.re_gen_passthrough["Dark Souls III"]["yhorm"]
+            if "Dark Souls III B" in self.multiworld.re_gen_passthrough:
+                if self.multiworld.re_gen_passthrough["Dark Souls III B"]["options"]["randomize_enemies"]:
+                    yhorm_data = self.multiworld.re_gen_passthrough["Dark Souls III B"]["yhorm"]
                     for boss in all_bosses:
                         if yhorm_data.startswith(boss.name):
                             self.yhorm_location = boss
@@ -419,9 +419,9 @@ class DarkSouls3World(World):
         if (
             self.options.randomize_weapon_level != "none"
             and data.category.upgrade_level
-            # Don't upgrade the Pyromancy Flame when its option is set to "rando", so it doesn't
-            # get shuffled around by weapon smoothing. In the early modes it stays levelable.
-            and (self.options.pyromancy_flame != "rando" or data.name != "Pyromancy Flame")
+            # Because we require the Pyromancy Flame to be available early, don't upgrade it so it
+            # doesn't get shuffled around by weapon smoothing.
+            and data.name != "Pyromancy Flame"
         ):
             # if the user made an error and set a min higher than the max we default to the max
             max_5 = self.options.max_levels_in_5.value
@@ -1500,8 +1500,8 @@ class DarkSouls3World(World):
                     locations = [loc for loc in sphere if loc.item.name in names]
 
                     # Check the game, not the player, because we know how to sort within regions for DS3
-                    offworld = ds3_world._shuffle([loc for loc in locations if loc.game != "Dark Souls III"])
-                    onworld = sorted((loc for loc in locations if loc.game == "Dark Souls III"),
+                    offworld = ds3_world._shuffle([loc for loc in locations if loc.game != "Dark Souls III B"])
+                    onworld = sorted((loc for loc in locations if loc.game == "Dark Souls III B"),
                                      key=lambda loc: loc.data.region_value)
                     # Give offworld regions the last (best) items within a given sphere
                     sorted_spheres.extend(onworld)
