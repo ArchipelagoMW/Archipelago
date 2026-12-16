@@ -42,7 +42,7 @@ class DarkSouls3World(World):
     they can use to fight their enemies.
     """
 
-    game = "Dark Souls III"
+    game = "Dark Souls III B"
     options: DarkSouls3Options
     options_dataclass = DarkSouls3Options
     web = DarkSouls3Web()
@@ -109,9 +109,9 @@ class DarkSouls3World(World):
 
         # Inform Universal Tracker where Yhorm is being randomized to.
         if hasattr(self.multiworld, "re_gen_passthrough"):
-            if "Dark Souls III" in self.multiworld.re_gen_passthrough:
-                if self.multiworld.re_gen_passthrough["Dark Souls III"]["options"]["randomize_enemies"]:
-                    yhorm_data = self.multiworld.re_gen_passthrough["Dark Souls III"]["yhorm"]
+            if "Dark Souls III B" in self.multiworld.re_gen_passthrough:
+                if self.multiworld.re_gen_passthrough["Dark Souls III B"]["options"]["randomize_enemies"]:
+                    yhorm_data = self.multiworld.re_gen_passthrough["Dark Souls III B"]["yhorm"]
                     for boss in all_bosses:
                         if yhorm_data.startswith(boss.name):
                             self.yhorm_location = boss
@@ -590,16 +590,6 @@ class DarkSouls3World(World):
         if self.options.late_basin_of_vows:
             self._add_entrance_rule("Lothric Castle", lambda state: (
                 state.has("Small Lothric Banner", self.player)
-                # Make sure these are actually available early.
-                and (
-                    self.options.transposing_kiln != "early_local"
-                    or "Transposing Kiln" not in randomized_items
-                    or state.has("Transposing Kiln", self.player)
-                ) and (
-                    self.options.pyromancy_flame != "early_local"
-                    or "Pyromancy Flame" not in randomized_items
-                    or state.has("Pyromancy Flame", self.player)
-                )
                 # This isn't really necessary, but it ensures that the game logic knows players will
                 # want to do Lothric Castle after at least being _able_ to access Catacombs. This is
                 # useful for smooth item placement.
@@ -659,16 +649,6 @@ class DarkSouls3World(World):
         if self.options.late_basin_of_vows:
             self._add_location_rule("HWL: Soul of the Dancer", lambda state: (
                 state.has("Small Lothric Banner", self.player)
-                # Make sure these are actually available early.
-                and (
-                    self.options.transposing_kiln != "early_local"
-                    or "Transposing Kiln" not in randomized_items
-                    or state.has("Transposing Kiln", self.player)
-                ) and (
-                    self.options.pyromancy_flame != "early_local"
-                    or "Pyromancy Flame" not in randomized_items
-                    or state.has("Pyromancy Flame", self.player)
-                )
                 # This isn't really necessary, but it ensures that the game logic knows players will
                 # want to do Lothric Castle after at least being _able_ to access Catacombs. This is
                 # useful for smooth item placement.
@@ -1280,28 +1260,54 @@ class DarkSouls3World(World):
     def _add_early_item_rules(self, randomized_items: Set[str]) -> None:
         """Adds rules to make sure specific items are available early."""
 
+        # The Dancer's soul plus the four shop items she unlocks. Under early_local her soul gets a
+        # location rule and the shop items inherit the bar through Lothric Castle's entrance; under
+        # early_global there is no requirement to hang the bar on, so each location is barred
+        # directly with an item rule instead.
+        dancer_drops = [
+            "HWL: Soul of the Dancer",
+            "FS: Dancer's Crown - shop after killing LC entry boss",
+            "FS: Dancer's Armor - shop after killing LC entry boss",
+            "FS: Dancer's Gauntlets - shop after killing LC entry boss",
+            "FS: Dancer's Leggings - shop after killing LC entry boss",
+        ]
+
         if "Pyromancy Flame" in randomized_items:
             if self.options.pyromancy_flame == "early_local":
                 # Make this available early because so many items are useless without it.
                 self._add_entrance_rule("Road of Sacrifices", "Pyromancy Flame")
                 self._add_entrance_rule("Consumed King's Garden", "Pyromancy Flame")
                 self._add_entrance_rule("Lothric Castle", "Pyromancy Flame")
+                # Keep the Dancer from holding this; without the rule she'd be a legal home for it
+                # whenever late_basin_of_vows is off.
+                self._add_location_rule("HWL: Soul of the Dancer", "Pyromancy Flame")
                 self.multiworld.local_early_items[self.player]["Pyromancy Flame"] = 1
             elif self.options.pyromancy_flame == "early_global":
                 # Don't require this anywhere so it can never block the tracker; just bias its
                 # placement towards early spheres.
                 self.multiworld.early_items[self.player]["Pyromancy Flame"] = 1
+                # Bar the Dancer's drops from holding this without adding a requirement, which
+                # would gate Lothric Castle and everything behind it on this item.
+                for location in dancer_drops:
+                    self._add_item_rule(location, lambda item: item.name != "Pyromancy Flame")
         if "Transposing Kiln" in randomized_items:
             if self.options.transposing_kiln == "early_local":
                 # Make this available early so players can make use of their boss souls.
                 self._add_entrance_rule("Road of Sacrifices", "Transposing Kiln")
                 self._add_entrance_rule("Consumed King's Garden", "Transposing Kiln")
                 self._add_entrance_rule("Lothric Castle", "Transposing Kiln")
+                # Keep the Dancer from holding this; without the rule she'd be a legal home for it
+                # whenever late_basin_of_vows is off.
+                self._add_location_rule("HWL: Soul of the Dancer", "Transposing Kiln")
                 self.multiworld.local_early_items[self.player]["Transposing Kiln"] = 1
             elif self.options.transposing_kiln == "early_global":
                 # Don't require this anywhere so it can never block the tracker; just bias its
                 # placement towards early spheres.
                 self.multiworld.early_items[self.player]["Transposing Kiln"] = 1
+                # Bar the Dancer's drops from holding this without adding a requirement, which
+                # would gate Lothric Castle and everything behind it on this item.
+                for location in dancer_drops:
+                    self._add_item_rule(location, lambda item: item.name != "Transposing Kiln")
         # Make this available pretty early 
         if "Small Lothric Banner" in randomized_items:
             if self.options.early_banner == "early_global":
@@ -1494,8 +1500,8 @@ class DarkSouls3World(World):
                     locations = [loc for loc in sphere if loc.item.name in names]
 
                     # Check the game, not the player, because we know how to sort within regions for DS3
-                    offworld = ds3_world._shuffle([loc for loc in locations if loc.game != "Dark Souls III"])
-                    onworld = sorted((loc for loc in locations if loc.game == "Dark Souls III"),
+                    offworld = ds3_world._shuffle([loc for loc in locations if loc.game != "Dark Souls III B"])
+                    onworld = sorted((loc for loc in locations if loc.game == "Dark Souls III B"),
                                      key=lambda loc: loc.data.region_value)
                     # Give offworld regions the last (best) items within a given sphere
                     sorted_spheres.extend(onworld)

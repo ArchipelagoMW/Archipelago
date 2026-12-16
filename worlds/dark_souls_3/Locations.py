@@ -222,7 +222,7 @@ class DS3LocationData:
 
 
 class DarkSouls3Location(Location):
-    game: str = "Dark Souls III"
+    game: str = "Dark Souls III B"
     data: DS3LocationData
 
     def __init__(

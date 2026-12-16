@@ -241,7 +241,7 @@ class DS3ItemData:
 
 
 class DarkSouls3Item(Item):
-    game: str = "Dark Souls III"
+    game: str = "Dark Souls III B"
     data: DS3ItemData
 
     @property
