@@ -30,6 +30,7 @@ ALBUM_REGIONS: dict[str, str] = {
     "Reputation":                  "include_reputation",
     "Lover":                       "include_lover",
     "Folklore":                    "include_folklore",
+    "Folklore: The Long Pond Studio Sessions": "include_long_pond",
     "Evermore":                    "include_evermore",
     "Midnights":                   "include_midnights",
     "The Tortured Poets Department": "include_ttpd",

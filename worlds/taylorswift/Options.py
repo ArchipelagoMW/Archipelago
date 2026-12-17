@@ -69,6 +69,11 @@ class IncludeFolklore(Toggle):
     display_name = "Include Folklore"
 
 
+class IncludeLongPond(Toggle):
+    """Include the album Folklore: The Long Pond Studio Sessions in the shuffling."""
+    display_name = "Include Folklore: The Long Pond Studio Sessions"
+
+
 class IncludeEvermore(Toggle):
     """Include the album Evermore in the shuffling."""
     display_name = "Include Evermore"
@@ -122,6 +127,7 @@ class TaylorSwiftOptions(PerGameCommonOptions):
     include_reputation: IncludeReputation
     include_lover: IncludeLover
     include_folklore: IncludeFolklore
+    include_long_pond: IncludeLongPond
     include_evermore: IncludeEvermore
     include_midnights: IncludeMidnights
     include_ttpd: IncludeTTPD
@@ -146,6 +152,7 @@ option_groups = [
         IncludeReputation,
         IncludeLover,
         IncludeFolklore,
+        IncludeLongPond,
         IncludeEvermore,
         IncludeMidnights,
         IncludeTTPD,
