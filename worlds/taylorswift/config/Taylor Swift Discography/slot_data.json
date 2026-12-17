@@ -48,6 +48,10 @@
       "type": "album",
       "display_name": "Folklore"
     },
+    "include_long_pond": {
+      "type": "album",
+      "display_name": "Folklore: The Long Pond Studio Sessions"
+    },
     "include_evermore": {
       "type": "album",
       "display_name": "Evermore"

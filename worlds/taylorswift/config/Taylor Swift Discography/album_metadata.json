@@ -33,7 +33,7 @@
   },
   "1989 (Taylor's Version)": {
     "fullAlbumUnlock": true,
-    "type": "album" 
+    "type": "album"
   },
   "Reputation": {
     "fullAlbumUnlock": true,
@@ -44,6 +44,10 @@
     "type": "album"
   },
   "Folklore": {
+    "fullAlbumUnlock": true,
+    "type": "album"
+  },
+  "Folklore: The Long Pond Studio Sessions": {
     "fullAlbumUnlock": true,
     "type": "album"
   },

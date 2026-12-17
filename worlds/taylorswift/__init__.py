@@ -72,6 +72,7 @@ class TaylorSwiftWorld(World, UTMixin):
             "include_reputation": self.options.include_reputation.value,
             "include_lover": self.options.include_lover.value,
             "include_folklore": self.options.include_folklore.value,
+            "include_long_pond": self.options.include_long_pond.value,
             "include_evermore": self.options.include_evermore.value,
             "include_midnights": self.options.include_midnights.value,
             "include_ttpd": self.options.include_ttpd.value,

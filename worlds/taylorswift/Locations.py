@@ -300,6 +300,25 @@ LOCATION_TABLE: dict[str, LocationData] = {
     "hoax":                            LocationData("Folklore"),
     "the lakes (bonus track)":         LocationData("Folklore", False, True),
 
+    # Folklore: The Long Pond Studio Sessions
+    "the 1 (the long pond studio sessions)":                           LocationData("Folklore: The Long Pond Studio Sessions"),
+    "cardigan (the long pond studio sessions)":                        LocationData("Folklore: The Long Pond Studio Sessions"),
+    "the last great american dynasty (the long pond studio sessions)": LocationData("Folklore: The Long Pond Studio Sessions"),
+    "exile (feat. Bon Iver) (the long pond studio sessions)":          LocationData("Folklore: The Long Pond Studio Sessions"),
+    "my tears ricochet (the long pond studio sessions)":               LocationData("Folklore: The Long Pond Studio Sessions"),
+    "mirrorball (the long pond studio sessions)":                      LocationData("Folklore: The Long Pond Studio Sessions"),
+    "seven (the long pond studio sessions)":                           LocationData("Folklore: The Long Pond Studio Sessions"),
+    "august (the long pond studio sessions)":                          LocationData("Folklore: The Long Pond Studio Sessions"),
+    "this is me trying (the long pond studio sessions)":               LocationData("Folklore: The Long Pond Studio Sessions"),
+    "illicit affairs (the long pond studio sessions)":                 LocationData("Folklore: The Long Pond Studio Sessions"),
+    "invisible string (the long pond studio sessions)":                LocationData("Folklore: The Long Pond Studio Sessions"),
+    "mad woman (the long pond studio sessions)":                       LocationData("Folklore: The Long Pond Studio Sessions"),
+    "epiphany (the long pond studio sessions)":                        LocationData("Folklore: The Long Pond Studio Sessions"),
+    "betty (the long pond studio sessions)":                           LocationData("Folklore: The Long Pond Studio Sessions"),
+    "peace (the long pond studio sessions)":                           LocationData("Folklore: The Long Pond Studio Sessions"),
+    "hoax (the long pond studio sessions)":                            LocationData("Folklore: The Long Pond Studio Sessions"),
+    "the lakes (the long pond studio sessions)":                       LocationData("Folklore: The Long Pond Studio Sessions"),
+
     # Evermore
     "willow":                          LocationData("Evermore"),
     "champagne problems":              LocationData("Evermore"),
