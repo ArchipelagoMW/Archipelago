@@ -48,6 +48,27 @@ def to_item(ctx: ms.Context, game: str, ni: NetUtils.NetworkItem) -> RPCTypes.It
     return RPCTypes.Item(name=name, location=location, sent_by=sent_by)
 
 
+ITEM_CLASS_FLAGS = {
+    0b001: RPCTypes.ItemClass.PROGRESSION,
+    0b010: RPCTypes.ItemClass.USEFUL,
+    0b100: RPCTypes.ItemClass.TRAP,
+}
+
+
+def to_hint(ctx: ms.Context, hint: NetUtils.Hint) -> RPCTypes.Hint:
+    receiving_game = ctx.slot_info[hint.receiving_player].game
+    finding_game = ctx.slot_info[hint.finding_player].game
+    return RPCTypes.Hint(
+        receiving_player=ctx.get_aliased_name(0, hint.receiving_player),
+        item=ctx.item_names[receiving_game][hint.item],
+        item_classes=[c for flag, c in ITEM_CLASS_FLAGS.items() if hint.item_flags & flag],
+        finding_player=ctx.get_aliased_name(0, hint.finding_player),
+        location=ctx.location_names[finding_game][hint.location],
+        entrance=hint.entrance or None,
+        status=RPCTypes.HintStatus[hint.status.name],
+    )
+
+
 @dataclass
 class Session:
     session: PickleRPC.Session
@@ -73,6 +94,22 @@ class Session:
             game=game,
             start_inventory=[to_item(self.ctx, game, ni) for ni in start_inventory],
             received_items=[to_item(self.ctx, game, ni) for ni in received_items],
+        )
+
+    # Raises `KeyError` for a slot that doesn't exist.
+    @rpc("hints")
+    async def hints(self, player: int) -> RPCTypes.Hints:
+        if player not in self.ctx.slot_info:
+            raise KeyError(player)
+        # `ctx.get_rechecked_hints` would write the refreshed hints back to
+        # `ctx`, so recheck copies instead.
+        hints = [h.re_check(self.ctx, 0) for h in self.ctx.hints.get((0, player), ())]
+        # Same default order as the client's hints tab, ties broken by the hint itself.
+        hints.sort(key=lambda h: (h.status, h), reverse=True)
+        return RPCTypes.Hints(
+            hints=[to_hint(self.ctx, h) for h in hints],
+            points=ms.get_slot_points(self.ctx, 0, player),
+            cost=self.ctx.get_hint_cost(player),
         )
 
     # Team 0 only, and no item link groups.
