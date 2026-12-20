@@ -67,7 +67,7 @@ class SourceLogic(BaseLogic):
         return self.logic.or_(*(self.logic.source.has_access_to(source) & self.logic.requirement.meet_all_requirements(source.other_requirements)
                                 for source in sources))
 
-    def has_access_to_any_with_multiplier(self, sources: Iterable[Source], multiplier_money: float, multiplier_other: float):
+    def has_access_to_any_with_multiplier(self, sources: Iterable[Source], multiplier_money: float, multiplier_other: float = 1.0):
         multiplied_sources = []
         for source in sources:
             # There might be other source types to multiply later, but for now it's the only one so I didn't code them all
