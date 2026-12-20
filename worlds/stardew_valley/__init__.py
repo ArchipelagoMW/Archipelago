@@ -224,13 +224,14 @@ class StardewValleyWorld(World):
         return {"slot_data": slot_data}
 
     def generate_early(self):
-        force_change_options_if_banned(self.options, self.settings, self.player, self.player_name)
-        force_change_options_if_incompatible(self.options, self.player, self.player_name)
 
         passthrough_data = getattr(self.multiworld, "re_gen_passthrough", {}).get(STARDEW_VALLEY)
 
-        # We are in an UT generation, let's override the options we can
-        if passthrough_data is not None:
+        # In a UT generation, we should be allowed to use any options
+        if passthrough_data is None:
+            force_change_options_if_banned(self.options, self.settings, self.player, self.player_name)
+            force_change_options_if_incompatible(self.options, self.player, self.player_name)
+        else:
             passthrough_slot_data = passthrough_data["slot_data"]
             self.override_options_from_gen_passthrough(passthrough_slot_data)
 
