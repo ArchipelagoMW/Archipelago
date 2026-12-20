@@ -36,7 +36,9 @@ class GenericWorld(World):
     game = "Archipelago"
     topology_present = False
     item_name_to_id = {
-        "Nothing": -1
+        "Nothing": -1,
+        "Free Hint": -2,
+        "1/2 Free Hint": -3,
     }
     location_name_to_id = {
         "Cheat Console": -1,
@@ -49,6 +51,6 @@ class GenericWorld(World):
         self.multiworld.player_types[self.player] = SlotType.spectator  # mark as spectator
 
     def create_item(self, name: str) -> Item:
-        if name == "Nothing":
-            return Item(name, ItemClassification.filler, -1, self.player)
+        if name in self.item_name_to_id:
+            return Item(name, ItemClassification.filler, self.item_name_to_id[name], self.player)
         raise InvalidItemError(name)

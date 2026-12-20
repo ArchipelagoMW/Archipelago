@@ -882,6 +882,7 @@ class VerifyKeys(metaclass=FreezeValidKeys):
                 )
 
     def verify(self, world: typing.Type[World], player_name: str, plando_options: "PlandoOptions") -> None:
+        from worlds.generic import GenericWorld
         try:
             self.verify_keys()
         except OptionError as validation_error:
@@ -899,10 +900,11 @@ class VerifyKeys(metaclass=FreezeValidKeys):
         if self.verify_item_name:
             for item_name in self.value:
                 if item_name not in world.item_names:
-                    picks = get_fuzzy_results(item_name, world.item_names, limit=1)
-                    raise Exception(f"Item '{item_name}' from option '{self}' "
-                                    f"is not a valid item name from '{world.game}'. "
-                                    f"Did you mean '{picks[0][0]}' ({picks[0][1]}% sure)")
+                    if item_name not in GenericWorld.item_names:
+                        picks = get_fuzzy_results(item_name, world.item_names, limit=1)
+                        raise Exception(f"Item '{item_name}' from option '{self}' "
+                                        f"is not a valid item name from '{world.game}'. "
+                                        f"Did you mean '{picks[0][0]}' ({picks[0][1]}% sure)")
         elif self.verify_location_name:
             for location_name in self.value:
                 if location_name not in world.location_names:
