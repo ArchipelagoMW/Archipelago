@@ -313,9 +313,14 @@ def generate_yamls(*args):
     args = parser.parse_args(args)
 
     target = user_path("Players", "Templates")
-    generate_yaml_templates(target, False)
-    if not args.skip_open_folder:
-        open_folder(target)
+    try:
+        generate_yaml_templates(target, False)
+        if not args.skip_open_folder:
+            open_folder(target)
+    except Exception as ex:
+        from Utils import messagebox
+        messagebox("Generate Templates", str(ex), error=True)
+        logging.exception(ex)
 
 
 def browse_files():
