@@ -167,16 +167,19 @@ class PresetLoader(object):
                                                     ['{}'.format(param)]))
         # Settings
         ## hard rooms
+        Settings.SettingsDict[player].hardRooms = Settings.SettingsDict[player].hardRooms.copy() # hardRooms is a dict passed by reference
         for hardRoom in ['X-Ray', 'Gauntlet']:
             if hardRoom in self.params['Settings']:
                 Settings.SettingsDict[player].hardRooms[hardRoom] = Settings.hardRoomsPresets[hardRoom][self.params['Settings'][hardRoom]]
 
         ## bosses
+        Settings.SettingsDict[player].bossesDifficulty = Settings.SettingsDict[player].bossesDifficulty.copy() # bossesDifficulty is a dict passed by reference
         for boss in ['Kraid', 'Phantoon', 'Draygon', 'Ridley', 'MotherBrain']:
             if boss in self.params['Settings']:
                 Settings.SettingsDict[player].bossesDifficulty[boss] = Settings.bossesDifficultyPresets[boss][self.params['Settings'][boss]]
 
         ## hellruns
+        Settings.SettingsDict[player].hellRuns = Settings.SettingsDict[player].hellRuns.copy() #hellRuns is a dict passed by reference
         for hellRun in ['Ice', 'MainUpperNorfair', 'LowerNorfair']:
             if hellRun in self.params['Settings']:
                 Settings.SettingsDict[player].hellRuns[hellRun] = Settings.hellRunPresets[hellRun][self.params['Settings'][hellRun]]
