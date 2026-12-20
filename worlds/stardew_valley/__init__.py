@@ -545,7 +545,8 @@ class StardewValleyWorld(World):
 
     def explain_rule(self, target_name: str, state: CollectionState) -> list[JSONMessagePart]:
         from .client import cmd_explain
-        return cmd_explain(self, target_name, state)
+        explanation = cmd_explain(self, target_name, state)
+        return explanation
 
     def explain_more(self, target_name: str, state: CollectionState) -> list[JSONMessagePart]:
         from .client import cmd_more
