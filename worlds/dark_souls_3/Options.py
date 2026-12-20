@@ -17,6 +17,40 @@ class EarlySmallLothricBanner(Choice):
     default = option_off
 
 
+class TransposingKilnOption(Choice):
+    """How much the Transposing Kiln gates progression.
+
+    - **Early Local:** Places it early in your world.
+      If using a tracker, later items may be blocked until you pick it up.
+      
+    - **Early Global:** Places The Transposing Kiln early in any world. 
+    
+    - **Rando:** Same as Early Global, but without the early placement priority.
+    """
+    display_name = "Transposing Kiln"
+    option_early_local = 1
+    option_early_global = 2
+    option_rando = 3
+    default = option_early_global
+
+
+class PyromancyFlameOption(Choice):
+    """Pyromancy Flame location
+
+    - **Early Local:** Places it early in your world.
+      If using a tracker, later items may be blocked until you pick it up.
+      
+    - **Early Global:** Places the Pyromancy Flame early in any world. 
+    
+    - **Rando:** Same as Early Global, but without the early placement priority.
+    """
+    display_name = "Pyromancy Flame"
+    option_early_local = 1
+    option_early_global = 2
+    option_rando = 3
+    default = option_rando
+
+
 class LateBasinOfVowsOption(Choice):
     """Guarantee that you don't need to enter Lothric Castle until later in the run.
 
@@ -369,6 +403,8 @@ class MissableLocationBehaviorOption(Choice):
 class DarkSouls3Options(PerGameCommonOptions):
     # Game Options
     early_banner: EarlySmallLothricBanner
+    transposing_kiln: TransposingKilnOption
+    pyromancy_flame: PyromancyFlameOption
     late_basin_of_vows: LateBasinOfVowsOption
     late_dlc: LateDLCOption
     death_link: DeathLink

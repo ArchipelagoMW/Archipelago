@@ -585,20 +585,11 @@ class DarkSouls3World(World):
             and state.has("Cinders of a Lord - Yhorm the Giant", self.player)
             and state.has("Cinders of a Lord - Aldrich", self.player)
             and state.has("Cinders of a Lord - Lothric Prince", self.player)
-            and state.has("Transposing Kiln", self.player)
         ))
 
         if self.options.late_basin_of_vows:
             self._add_entrance_rule("Lothric Castle", lambda state: (
                 state.has("Small Lothric Banner", self.player)
-                # Make sure these are actually available early.
-                and (
-                    "Transposing Kiln" not in randomized_items
-                    or state.has("Transposing Kiln", self.player)
-                ) and (
-                    "Pyromancy Flame" not in randomized_items
-                    or state.has("Pyromancy Flame", self.player)
-                )
                 # This isn't really necessary, but it ensures that the game logic knows players will
                 # want to do Lothric Castle after at least being _able_ to access Catacombs. This is
                 # useful for smooth item placement.
@@ -658,14 +649,6 @@ class DarkSouls3World(World):
         if self.options.late_basin_of_vows:
             self._add_location_rule("HWL: Soul of the Dancer", lambda state: (
                 state.has("Small Lothric Banner", self.player)
-                # Make sure these are actually available early.
-                and (
-                    "Transposing Kiln" not in randomized_items
-                    or state.has("Transposing Kiln", self.player)
-                ) and (
-                    "Pyromancy Flame" not in randomized_items
-                    or state.has("Pyromancy Flame", self.player)
-                )
                 # This isn't really necessary, but it ensures that the game logic knows players will
                 # want to do Lothric Castle after at least being _able_ to access Catacombs. This is
                 # useful for smooth item placement.
@@ -1277,16 +1260,54 @@ class DarkSouls3World(World):
     def _add_early_item_rules(self, randomized_items: Set[str]) -> None:
         """Adds rules to make sure specific items are available early."""
 
+        # The Dancer's soul plus the four shop items she unlocks. Under early_local her soul gets a
+        # location rule and the shop items inherit the bar through Lothric Castle's entrance; under
+        # early_global there is no requirement to hang the bar on, so each location is barred
+        # directly with an item rule instead.
+        dancer_drops = [
+            "HWL: Soul of the Dancer",
+            "FS: Dancer's Crown - shop after killing LC entry boss",
+            "FS: Dancer's Armor - shop after killing LC entry boss",
+            "FS: Dancer's Gauntlets - shop after killing LC entry boss",
+            "FS: Dancer's Leggings - shop after killing LC entry boss",
+        ]
+
         if "Pyromancy Flame" in randomized_items:
-            # Make this available early because so many items are useless without it.
-            self._add_entrance_rule("Road of Sacrifices", "Pyromancy Flame")
-            self._add_entrance_rule("Consumed King's Garden", "Pyromancy Flame")
-            self._add_entrance_rule("Grand Archives", "Pyromancy Flame")
+            if self.options.pyromancy_flame == "early_local":
+                # Make this available early because so many items are useless without it.
+                self._add_entrance_rule("Road of Sacrifices", "Pyromancy Flame")
+                self._add_entrance_rule("Consumed King's Garden", "Pyromancy Flame")
+                self._add_entrance_rule("Lothric Castle", "Pyromancy Flame")
+                # Keep the Dancer from holding this; without the rule she'd be a legal home for it
+                # whenever late_basin_of_vows is off.
+                self._add_location_rule("HWL: Soul of the Dancer", "Pyromancy Flame")
+                self.multiworld.local_early_items[self.player]["Pyromancy Flame"] = 1
+            elif self.options.pyromancy_flame == "early_global":
+                # Don't require this anywhere so it can never block the tracker; just bias its
+                # placement towards early spheres.
+                self.multiworld.early_items[self.player]["Pyromancy Flame"] = 1
+                # Bar the Dancer's drops from holding this without adding a requirement, which
+                # would gate Lothric Castle and everything behind it on this item.
+                for location in dancer_drops:
+                    self._add_item_rule(location, lambda item: item.name != "Pyromancy Flame")
         if "Transposing Kiln" in randomized_items:
-            # Make this available early so players can make use of their boss souls.
-            self._add_entrance_rule("Road of Sacrifices", "Transposing Kiln")
-            self._add_entrance_rule("Consumed King's Garden", "Transposing Kiln")
-            self._add_entrance_rule("Grand Archives", "Transposing Kiln")
+            if self.options.transposing_kiln == "early_local":
+                # Make this available early so players can make use of their boss souls.
+                self._add_entrance_rule("Road of Sacrifices", "Transposing Kiln")
+                self._add_entrance_rule("Consumed King's Garden", "Transposing Kiln")
+                self._add_entrance_rule("Lothric Castle", "Transposing Kiln")
+                # Keep the Dancer from holding this; without the rule she'd be a legal home for it
+                # whenever late_basin_of_vows is off.
+                self._add_location_rule("HWL: Soul of the Dancer", "Transposing Kiln")
+                self.multiworld.local_early_items[self.player]["Transposing Kiln"] = 1
+            elif self.options.transposing_kiln == "early_global":
+                # Don't require this anywhere so it can never block the tracker; just bias its
+                # placement towards early spheres.
+                self.multiworld.early_items[self.player]["Transposing Kiln"] = 1
+                # Bar the Dancer's drops from holding this without adding a requirement, which
+                # would gate Lothric Castle and everything behind it on this item.
+                for location in dancer_drops:
+                    self._add_item_rule(location, lambda item: item.name != "Transposing Kiln")
         # Make this available pretty early 
         if "Small Lothric Banner" in randomized_items:
             if self.options.early_banner == "early_global":
