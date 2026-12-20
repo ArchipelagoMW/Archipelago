@@ -5,9 +5,8 @@ from typing import Optional, TYPE_CHECKING
 
 from Utils import snes_to_pc
 
-from .EnemizerPatches import apply_enemizer_base_patch
-from .Rom import LocalRom, get_base_rom_path
 from .enemizer_data.dungeon_sprite_addresses import DUNGEON_SPRITE_ADDRESSES, KEYED_SPRITE_ID_ADDRESSES
+from .enemizer_data.enemy_shuffle_base_data import DUNGEON_ENEMY_ROOMS, DUNGEON_SPRITE_GROUPS, OVERWORLD_ENEMY_AREAS
 from .enemizer_data.enemy_room_metadata import (
     BOSS_ROOM_IDS,
     DONT_RANDOMIZE_ROOM_IDS,
@@ -26,7 +25,7 @@ from .enemizer_data.symbols import ENEMIZER_SYMBOLS
 
 if TYPE_CHECKING:
     from . import ALTTPWorld
-    from .Rom import LocalRom
+    from .Rom import TokenRom
 
 
 DUNGEON_HEADER_POINTER_TABLE_BASE = 0x271E2
@@ -53,6 +52,12 @@ POTENTIAL_SUBGROUP_0 = (22, 31, 47, 14)
 POTENTIAL_SUBGROUP_1 = (44, 30, 32)
 POTENTIAL_SUBGROUP_2 = (12, 18, 23, 24, 28, 46, 34, 35, 39, 40, 38, 41, 36, 37, 42)
 POTENTIAL_SUBGROUP_3 = (17, 16, 27, 20, 82, 83)
+STANDARD_ESCAPE_OVERWORLD_AREA_IDS = frozenset((0x1B, 0x2B, 0x2C))
+# Standard opening escape uses the separate Beginning-mode overworld sheets rather than
+# the ordinary area graphics-block bytes. The three relevant groups are the runtime
+# Beginning sheet observed in Hyrule Castle courtyard (group 2) plus the first-part
+# graphics blocks used by the linked courtyard/Link's House screens (groups 0 and 1).
+STANDARD_BEGINNING_OVERWORLD_GROUP_IDS = frozenset((0x00, 0x01, 0x02))
 GUARD_SUBGROUP_1_DUNGEON_GROUP_IDS = frozenset((1, 2, 3, 4))
 SELECTED_BOSS_GROUP_REQUIREMENTS = {
     "Armos": (9, 83),
@@ -174,6 +179,7 @@ class DungeonEnemyRoom:
     is_water_room: bool
     do_not_randomize: bool
     no_special_enemies_standard: bool
+    all_sprites: tuple[DungeonEnemySprite, ...] = tuple()
 
 
 @dataclass(frozen=True)
@@ -261,35 +267,40 @@ class EnemyShuffleState:
 
 
 def generate_enemy_shuffle_state(world: "ALTTPWorld") -> EnemyShuffleState:
-    rom_bytes = _get_base_patched_rom_bytes()
-    moved_header_bank = _get_enemizer_symbol("moved_room_header_bank_value_address")
-    bush_spawn_table_address = _get_enemizer_symbol("sprite_bush_spawn_table_overworld")
     metadata = _load_enemy_room_metadata()
     overworld_metadata = _load_overworld_enemy_metadata()
     sprite_requirements = _load_enemy_sprite_requirements()
     dungeon_rooms = {
         room.room_id: room
-        for room in _read_dungeon_rooms(rom_bytes, moved_header_bank, metadata)
+        for room in _load_base_dungeon_rooms(metadata)
     }
     overworld_areas = {
         area.area_id: area
-        for area in _read_overworld_areas(rom_bytes, bush_spawn_table_address, overworld_metadata)
+        for area in _load_base_overworld_areas(overworld_metadata)
     }
     sprite_groups = {
         group.group_id: group
-        for group in _read_sprite_groups(rom_bytes)
+        for group in _load_base_sprite_groups()
     }
+    original_sprite_groups = _snapshot_sprite_groups(sprite_groups)
     _setup_required_dungeon_groups(world, sprite_groups, metadata["room_requirements"])
     _apply_selected_boss_group_requirements(world, sprite_groups, sprite_requirements)
     _randomize_dungeon_groups(world, sprite_groups)
+    _restore_skipped_room_sprite_groups(world, dungeon_rooms, sprite_groups, original_sprite_groups)
     randomized_dungeon_rooms = _randomize_dungeon_rooms(
         world,
         dungeon_rooms,
         sprite_groups,
         sprite_requirements,
+        original_sprite_groups,
     )
     _setup_required_overworld_groups(sprite_groups, overworld_metadata["forced_group_requirements"])
     _randomize_overworld_groups(world, sprite_groups)
+    _restore_standard_beginning_overworld_sprite_groups(
+        world,
+        sprite_groups,
+        original_sprite_groups,
+    )
     randomized_overworld_areas = _randomize_overworld_areas(
         world,
         overworld_areas,
@@ -318,13 +329,101 @@ def generate_enemy_shuffle_state(world: "ALTTPWorld") -> EnemyShuffleState:
 
 
 def _get_base_patched_rom_bytes() -> bytes:
-    patched_rom_bytes = getattr(_get_base_patched_rom_bytes, "patched_rom_bytes", None)
-    if patched_rom_bytes is None:
-        patched_rom = LocalRom(get_base_rom_path())
-        apply_enemizer_base_patch(patched_rom)
-        patched_rom_bytes = bytes(patched_rom.buffer)
-        _get_base_patched_rom_bytes.patched_rom_bytes = patched_rom_bytes
-    return patched_rom_bytes
+    raise RuntimeError("Enemy shuffle base data is bundled; generation should not read a local ALttP ROM.")
+
+
+def _load_base_dungeon_rooms(metadata: dict[str, object]) -> tuple[DungeonEnemyRoom, ...]:
+    rooms = getattr(_load_base_dungeon_rooms, "rooms", None)
+    if rooms is None:
+        shutter_room_ids = metadata["shutter_room_ids"]
+        water_room_ids = metadata["water_room_ids"]
+        dont_randomize_room_ids = metadata["dont_randomize_room_ids"]
+        no_special_enemies_standard_room_ids = metadata["no_special_enemies_standard_room_ids"]
+        room_requirements = metadata["room_requirements"]
+        loaded_rooms = []
+        for (
+            room_id,
+            room_header_address,
+            sprite_table_address,
+            graphics_block_id,
+            tag_1,
+            tag_2,
+            sort_sprites_value,
+            sprites,
+            _all_sprites,
+        ) in DUNGEON_ENEMY_ROOMS:
+            merged_requirement = _merge_room_requirements(room_id, room_requirements)
+            loaded_rooms.append(
+                DungeonEnemyRoom(
+                    room_id=room_id,
+                    room_header_address=room_header_address,
+                    sprite_table_address=sprite_table_address,
+                    graphics_block_id=graphics_block_id,
+                    tag_1=tag_1,
+                    tag_2=tag_2,
+                    sort_sprites_value=sort_sprites_value,
+                    sprites=tuple(DungeonEnemySprite(*sprite) for sprite in sprites),
+                    required_group_id=merged_requirement.group_id,
+                    required_subgroup_0=merged_requirement.subgroup_0,
+                    required_subgroup_1=merged_requirement.subgroup_1,
+                    required_subgroup_2=merged_requirement.subgroup_2,
+                    required_subgroup_3=merged_requirement.subgroup_3,
+                    is_shutter_room=room_id in shutter_room_ids,
+                    is_water_room=room_id in water_room_ids,
+                    do_not_randomize=room_id in dont_randomize_room_ids,
+                    no_special_enemies_standard=room_id in no_special_enemies_standard_room_ids,
+                )
+            )
+        rooms = tuple(loaded_rooms)
+        _load_base_dungeon_rooms.rooms = rooms
+    return rooms
+
+
+def _load_base_sprite_groups() -> tuple[DungeonSpriteGroup, ...]:
+    groups = getattr(_load_base_sprite_groups, "groups", None)
+    if groups is None:
+        groups = tuple(DungeonSpriteGroup(*group) for group in DUNGEON_SPRITE_GROUPS)
+        _load_base_sprite_groups.groups = groups
+    return tuple(
+        DungeonSpriteGroup(
+            group.group_id,
+            group.dungeon_group_id,
+            group.subgroup_0,
+            group.subgroup_1,
+            group.subgroup_2,
+            group.subgroup_3,
+        )
+        for group in groups
+    )
+
+
+def _load_base_overworld_areas(metadata: dict[str, object]) -> tuple[OverworldEnemyArea, ...]:
+    areas = getattr(_load_base_overworld_areas, "areas", None)
+    if areas is None:
+        do_not_randomize_area_ids = metadata["do_not_randomize_area_ids"]
+        loaded_areas = []
+        for (
+            area_id,
+            sprite_table_address,
+            graphics_block_address,
+            graphics_block_id,
+            bush_sprite_id,
+            sprites,
+        ) in OVERWORLD_ENEMY_AREAS:
+            loaded_areas.append(
+                OverworldEnemyArea(
+                    area_id=area_id,
+                    sprite_table_address=sprite_table_address,
+                    graphics_block_address=graphics_block_address,
+                    graphics_block_id=graphics_block_id,
+                    bush_sprite_id=bush_sprite_id,
+                    sprites=tuple(OverworldEnemySprite(*sprite) for sprite in sprites),
+                    do_not_randomize=area_id in do_not_randomize_area_ids,
+                )
+            )
+        areas = tuple(loaded_areas)
+        _load_base_overworld_areas.areas = areas
+    return areas
 
 
 def _read_dungeon_rooms(rom_bytes: bytes, moved_header_bank_address: int, metadata: dict[str, object]) -> list[DungeonEnemyRoom]:
@@ -351,6 +450,7 @@ def _read_dungeon_rooms(rom_bytes: bytes, moved_header_bank_address: int, metada
                 tag_2=rom_bytes[room_header_address + 6],
                 sort_sprites_value=rom_bytes[sprite_table_address],
                 sprites=_read_room_sprites(rom_bytes, room_id, sprite_table_address, dungeon_sprite_metadata),
+                all_sprites=_read_all_room_sprites(rom_bytes, sprite_table_address, dungeon_sprite_metadata),
                 required_group_id=merged_requirement.group_id,
                 required_subgroup_0=merged_requirement.subgroup_0,
                 required_subgroup_1=merged_requirement.subgroup_1,
@@ -388,6 +488,13 @@ def _read_sprite_groups(rom_bytes: bytes) -> tuple[DungeonSpriteGroup, ...]:
             )
         )
     return tuple(groups)
+
+
+def _snapshot_sprite_groups(sprite_groups: dict[int, DungeonSpriteGroup]) -> dict[int, tuple[int, int, int, int]]:
+    return {
+        group_id: (group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3)
+        for group_id, group in sprite_groups.items()
+    }
 
 
 def _setup_required_dungeon_groups(
@@ -586,6 +693,29 @@ def _randomize_dungeon_groups(world: "ALTTPWorld", sprite_groups: dict[int, Dung
             group.subgroup_3 = world.random.choice(POTENTIAL_SUBGROUP_3)
 
 
+def _restore_skipped_room_sprite_groups(
+    world: "ALTTPWorld",
+    dungeon_rooms: dict[int, DungeonEnemyRoom],
+    sprite_groups: dict[int, DungeonSpriteGroup],
+    original_sprite_groups: dict[int, tuple[int, int, int, int]],
+) -> None:
+    skipped_group_ids = {
+        room.graphics_block_id + 0x40
+        for room in dungeon_rooms.values()
+        if room.do_not_randomize or (world.options.mode == "standard" and room.no_special_enemies_standard)
+    }
+    for group_id in skipped_group_ids:
+        group = sprite_groups.get(group_id)
+        original_group = original_sprite_groups.get(group_id)
+        if group is None or original_group is None:
+            continue
+        group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3 = original_group
+        group.preserve_subgroup_0 = True
+        group.preserve_subgroup_1 = True
+        group.preserve_subgroup_2 = True
+        group.preserve_subgroup_3 = True
+
+
 def _randomize_overworld_groups(world: "ALTTPWorld", sprite_groups: dict[int, DungeonSpriteGroup]) -> None:
     for group in sprite_groups.values():
         if not (0 < group.group_id < 0x40):
@@ -598,6 +728,26 @@ def _randomize_overworld_groups(world: "ALTTPWorld", sprite_groups: dict[int, Du
             group.subgroup_2 = world.random.choice(POTENTIAL_SUBGROUP_2)
         if not group.preserve_subgroup_3:
             group.subgroup_3 = world.random.choice(POTENTIAL_SUBGROUP_3)
+
+
+def _restore_standard_beginning_overworld_sprite_groups(
+    world: "ALTTPWorld",
+    sprite_groups: dict[int, DungeonSpriteGroup],
+    original_sprite_groups: dict[int, tuple[int, int, int, int]],
+) -> None:
+    if world.options.mode != "standard":
+        return
+
+    for group_id in STANDARD_BEGINNING_OVERWORLD_GROUP_IDS:
+        group = sprite_groups.get(group_id)
+        original_group = original_sprite_groups.get(group_id)
+        if group is None or original_group is None:
+            continue
+        group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3 = original_group
+        group.preserve_subgroup_0 = True
+        group.preserve_subgroup_1 = True
+        group.preserve_subgroup_2 = True
+        group.preserve_subgroup_3 = True
 
 
 def _read_room_header_address(rom_bytes: bytes, room_id: int, room_header_bank: int) -> int:
@@ -692,19 +842,44 @@ def _read_room_sprites(
     sprite_table_address: int,
     dungeon_sprite_metadata: dict[str, object],
 ) -> tuple[DungeonEnemySprite, ...]:
-    sprites: list[DungeonEnemySprite] = []
     keyed_sprite_id_addresses = dungeon_sprite_metadata["keyed_sprite_id_addresses"]
     editable_sprite_id_addresses = dungeon_sprite_metadata["room_sprite_id_addresses"].get(room_id)
 
     if editable_sprite_id_addresses is None:
-        sprite_addresses = []
-        index = sprite_table_address + 1  # byte 0 is sort-sprites metadata
-        while rom_bytes[index] != 0xFF:
-            sprite_addresses.append(index)
-            index += 3
+        sprite_addresses = _read_room_sprite_addresses(rom_bytes, sprite_table_address)
     else:
         sprite_addresses = [sprite_id_address - 2 for sprite_id_address in editable_sprite_id_addresses]
 
+    return _read_room_sprites_from_addresses(rom_bytes, sprite_addresses, keyed_sprite_id_addresses)
+
+
+def _read_all_room_sprites(
+    rom_bytes: bytes,
+    sprite_table_address: int,
+    dungeon_sprite_metadata: dict[str, object],
+) -> tuple[DungeonEnemySprite, ...]:
+    return _read_room_sprites_from_addresses(
+        rom_bytes,
+        _read_room_sprite_addresses(rom_bytes, sprite_table_address),
+        dungeon_sprite_metadata["keyed_sprite_id_addresses"],
+    )
+
+
+def _read_room_sprite_addresses(rom_bytes: bytes, sprite_table_address: int) -> list[int]:
+    sprite_addresses = []
+    index = sprite_table_address + 1  # byte 0 is sort-sprites metadata
+    while rom_bytes[index] != 0xFF:
+        sprite_addresses.append(index)
+        index += 3
+    return sprite_addresses
+
+
+def _read_room_sprites_from_addresses(
+    rom_bytes: bytes,
+    sprite_addresses: list[int],
+    keyed_sprite_id_addresses: frozenset[int],
+) -> tuple[DungeonEnemySprite, ...]:
+    sprites: list[DungeonEnemySprite] = []
     seen_sprite_addresses: set[int] = set()
     unique_sprite_addresses = []
     for address in sprite_addresses:
@@ -863,13 +1038,25 @@ def _merge_room_requirements(room_id: int, room_requirements: tuple[RoomGroupReq
 
 
 def get_room_do_not_update_requirements(state: EnemyShuffleState, room: DungeonEnemyRoom) -> tuple[EnemySpriteRequirement, ...]:
-    room_sprite_ids = {sprite.sprite_id for sprite in room.sprites}
+    editable_addresses = {sprite.address for sprite in room.sprites}
+    constraint_sprites = _get_room_constraint_sprites(room)
     return tuple(
         requirement for requirement in state.sprite_requirements
-        if (requirement.do_not_randomize or room.room_id in requirement.dont_randomize_rooms)
-        and requirement.sprite_id in room_sprite_ids
+        if any(
+            sprite.sprite_id == requirement.sprite_id
+            and (
+                sprite.address not in editable_addresses
+                or requirement.do_not_randomize
+                or room.room_id in requirement.dont_randomize_rooms
+            )
+            for sprite in constraint_sprites
+        )
         and can_spawn_in_room(requirement, room)
     )
+
+
+def _get_room_constraint_sprites(room: DungeonEnemyRoom) -> tuple[DungeonEnemySprite, ...]:
+    return room.all_sprites or room.sprites
 
 
 def get_possible_dungeon_sprite_groups(state: EnemyShuffleState, room: DungeonEnemyRoom) -> tuple[DungeonSpriteGroup, ...]:
@@ -1181,6 +1368,7 @@ def _randomize_dungeon_rooms(
     dungeon_rooms: dict[int, DungeonEnemyRoom],
     sprite_groups: dict[int, DungeonSpriteGroup],
     sprite_requirements: tuple[EnemySpriteRequirement, ...],
+    original_sprite_groups: dict[int, tuple[int, int, int, int]],
 ) -> dict[int, RandomizedDungeonEnemyRoom]:
     state = EnemyShuffleState(
         dungeon_rooms=dungeon_rooms,
@@ -1202,9 +1390,28 @@ def _randomize_dungeon_rooms(
     )
     randomized_rooms: dict[int, RandomizedDungeonEnemyRoom] = {}
 
+    fixed_room_ids = {
+        room.room_id for room in dungeon_rooms.values()
+        if not _get_randomizable_sprites_in_room(state, room)
+    }
+    # Restore groups before assigning rooms: several rooms can share one group.
+    while True:
+        restored = False
+        for room in dungeon_rooms.values():
+            if room.room_id not in fixed_room_ids and get_possible_dungeon_sprite_groups(state, room):
+                continue
+            group_id = room.graphics_block_id + 0x40
+            group = sprite_groups[group_id]
+            original = original_sprite_groups[group_id]
+            if (group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3) != original:
+                group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3 = original
+                restored = True
+        if not restored:
+            break
+
     for room_id in sorted(dungeon_rooms):
         room = dungeon_rooms[room_id]
-        skip_randomization = room.do_not_randomize or (
+        skip_randomization = room.room_id in fixed_room_ids or room.do_not_randomize or (
             world.options.mode == "standard" and room.no_special_enemies_standard
         )
 
@@ -1213,6 +1420,8 @@ def _randomize_dungeon_rooms(
             possible_groups = get_possible_dungeon_sprite_groups(state, room)
             if possible_groups:
                 selected_group = world.random.choice(possible_groups)
+            else:
+                skip_randomization = True
 
         if selected_group is None:
             selected_group = sprite_groups[room.graphics_block_id + 0x40]
@@ -1256,7 +1465,8 @@ def _randomize_overworld_areas(
     for area_id in sorted(overworld_areas):
         area = overworld_areas[area_id]
         selected_group = sprite_groups.get(area.graphics_block_id)
-        if not area.do_not_randomize:
+        skip_randomization = area.do_not_randomize
+        if not skip_randomization:
             possible_groups = get_possible_overworld_sprite_groups(state, area)
             if possible_groups:
                 selected_group = world.random.choice(possible_groups)
@@ -1272,7 +1482,7 @@ def _randomize_overworld_areas(
             state,
             area,
             selected_group,
-            area.do_not_randomize,
+            skip_randomization,
         )
 
     return randomized_areas
@@ -1519,7 +1729,7 @@ def validate_enemy_shuffle_state(state: EnemyShuffleState, is_standard_mode: boo
 
     for area_id, area in state.overworld_areas.items():
         randomized_area = state.randomized_overworld_areas[area_id]
-        _validate_overworld_area(state, area, randomized_area)
+        _validate_overworld_area(state, area, randomized_area, is_standard_mode)
 
 
 def _validate_dungeon_room(
@@ -1532,7 +1742,11 @@ def _validate_dungeon_room(
     if selected_group is None:
         raise ValueError(f"Enemy shuffle produced unknown dungeon sprite group {randomized_room.graphics_block_id} for room {room.room_id}")
 
-    skipped = room.do_not_randomize or (is_standard_mode and room.no_special_enemies_standard)
+    skipped = (
+        room.do_not_randomize
+        or (is_standard_mode and room.no_special_enemies_standard)
+        or not _get_randomizable_sprites_in_room(state, room)
+    )
     if skipped and randomized_room.graphics_block_id != room.graphics_block_id:
         raise ValueError(f"Enemy shuffle changed skipped room {room.room_id} graphics block")
 
@@ -1540,6 +1754,7 @@ def _validate_dungeon_room(
         possible_groups = get_possible_dungeon_sprite_groups(state, room)
         if possible_groups and selected_group not in possible_groups:
             raise ValueError(f"Enemy shuffle selected illegal sprite group {selected_group.group_id} for room {room.room_id}")
+        _validate_dungeon_room_sprite_graphics(state, room, randomized_room, selected_group)
 
     possible_requirements = _get_possible_enemy_requirements_for_group(state, room, selected_group)
     possible_sprite_ids = {requirement.sprite_id for requirement in possible_requirements}
@@ -1597,10 +1812,99 @@ def _validate_dungeon_room(
             raise ValueError(f"Enemy shuffle left shutter room {room.room_id} without any killable enemies")
 
 
+def _validate_dungeon_room_sprite_graphics(
+    state: EnemyShuffleState,
+    room: DungeonEnemyRoom,
+    randomized_room: RandomizedDungeonEnemyRoom,
+    selected_group: DungeonSpriteGroup,
+) -> None:
+    for address, sprite_id in _get_final_room_sprite_ids(room, randomized_room):
+        requirements = tuple(
+            requirement for requirement in state.sprite_requirements
+            if requirement.sprite_id == sprite_id and can_spawn_in_room(requirement, room)
+        )
+        if not requirements:
+            continue
+        if not any(_dungeon_sprite_group_supports_requirement(selected_group, requirement)
+                   for requirement in requirements):
+            requirement = requirements[0]
+            raise ValueError(
+                "Enemy shuffle produced bad graphics in room "
+                f"{room.room_id}: {requirement.sprite_name} ({sprite_id:#04x}) "
+                f"at {address:#06x} "
+                f"uses graphics block {randomized_room.graphics_block_id} "
+                f"(group {selected_group.group_id:#04x}, subgroups "
+                f"{selected_group.subgroup_0:#04x}/"
+                f"{selected_group.subgroup_1:#04x}/"
+                f"{selected_group.subgroup_2:#04x}/"
+                f"{selected_group.subgroup_3:#04x})"
+                f"{_format_sprite_graphics_requirement(requirement)}"
+            )
+
+
+def _get_final_room_sprite_ids(
+    room: DungeonEnemyRoom,
+    randomized_room: RandomizedDungeonEnemyRoom,
+) -> tuple[tuple[int, int], ...]:
+    randomized_by_address = {
+        sprite.address: sprite.sprite_id
+        for sprite in randomized_room.sprites
+    }
+    validate_fixed_sprites = randomized_room.graphics_block_id != room.graphics_block_id
+    final_sprites: list[tuple[int, int]] = []
+    seen_addresses: set[int] = set()
+
+    for sprite in (room.all_sprites or room.sprites):
+        seen_addresses.add(sprite.address)
+        if sprite.address in randomized_by_address:
+            final_sprites.append((sprite.address, randomized_by_address[sprite.address]))
+        elif validate_fixed_sprites:
+            final_sprites.append((sprite.address, sprite.sprite_id))
+
+    for sprite in randomized_room.sprites:
+        if sprite.address not in seen_addresses:
+            final_sprites.append((sprite.address, sprite.sprite_id))
+
+    return tuple(final_sprites)
+
+
+def _dungeon_sprite_group_supports_requirement(
+    group: DungeonSpriteGroup,
+    requirement: EnemySpriteRequirement,
+) -> bool:
+    return (
+        (not requirement.group_ids or group.group_id in requirement.group_ids)
+        and (not requirement.subgroup_0 or group.subgroup_0 in requirement.subgroup_0)
+        and (not requirement.subgroup_1 or group.subgroup_1 in requirement.subgroup_1)
+        and (not requirement.subgroup_2 or group.subgroup_2 in requirement.subgroup_2)
+        and (not requirement.subgroup_3 or group.subgroup_3 in requirement.subgroup_3)
+    )
+
+
+def _format_sprite_graphics_requirement(requirement: EnemySpriteRequirement) -> str:
+    parts = []
+    if requirement.group_ids:
+        parts.append(f"group in {_format_int_tuple(requirement.group_ids)}")
+    if requirement.subgroup_0:
+        parts.append(f"subgroup 0 in {_format_int_tuple(requirement.subgroup_0)}")
+    if requirement.subgroup_1:
+        parts.append(f"subgroup 1 in {_format_int_tuple(requirement.subgroup_1)}")
+    if requirement.subgroup_2:
+        parts.append(f"subgroup 2 in {_format_int_tuple(requirement.subgroup_2)}")
+    if requirement.subgroup_3:
+        parts.append(f"subgroup 3 in {_format_int_tuple(requirement.subgroup_3)}")
+    return "" if not parts else "; requires " + ", ".join(parts)
+
+
+def _format_int_tuple(values: tuple[int, ...]) -> str:
+    return "(" + ", ".join(f"{value:#04x}" for value in values) + ")"
+
+
 def _validate_overworld_area(
     state: EnemyShuffleState,
     area: OverworldEnemyArea,
     randomized_area: RandomizedOverworldEnemyArea,
+    is_standard_mode: bool,
 ) -> None:
     selected_group = state.sprite_groups.get(randomized_area.graphics_block_id)
     if selected_group is None:
@@ -1656,7 +1960,7 @@ def _validate_overworld_area(
         raise ValueError(f"Enemy shuffle placed illegal bush enemy {hex(randomized_area.bush_sprite_id)} in area {hex(area.area_id)}")
 
 
-def apply_enemy_shuffle(rom: "LocalRom", state: EnemyShuffleState) -> None:
+def apply_enemy_shuffle(rom: "TokenRom", state: EnemyShuffleState) -> None:
     for group in state.sprite_groups.values():
         _write_sprite_group(rom, group)
 
@@ -1676,7 +1980,7 @@ def apply_enemy_shuffle(rom: "LocalRom", state: EnemyShuffleState) -> None:
         rom.write_byte(bush_spawn_table_address + area.area_id, area.bush_sprite_id)
 
 
-def _write_sprite_group(rom: "LocalRom", group: DungeonSpriteGroup) -> None:
+def _write_sprite_group(rom: "TokenRom", group: DungeonSpriteGroup) -> None:
     address = SPRITE_GROUP_BASE_ADDRESS + (group.group_id * 4)
     rom.write_byte(address, group.subgroup_0)
     rom.write_byte(address + 1, group.subgroup_1)
@@ -1684,7 +1988,7 @@ def _write_sprite_group(rom: "LocalRom", group: DungeonSpriteGroup) -> None:
     rom.write_byte(address + 3, group.subgroup_3)
 
 
-def _write_dungeon_sprite(rom: "LocalRom", sprite: RandomizedDungeonEnemySprite) -> None:
+def _write_dungeon_sprite(rom: "TokenRom", sprite: RandomizedDungeonEnemySprite) -> None:
     sprite_id = sprite.sprite_id
     byte_1 = sprite.byte_1
 
@@ -1697,7 +2001,7 @@ def _write_dungeon_sprite(rom: "LocalRom", sprite: RandomizedDungeonEnemySprite)
     rom.write_byte(sprite.address + 2, sprite_id & 0xFF)
 
 
-def _write_overworld_sprite(rom: "LocalRom", sprite: RandomizedOverworldEnemySprite) -> None:
+def _write_overworld_sprite(rom: "TokenRom", sprite: RandomizedOverworldEnemySprite) -> None:
     sprite_id = sprite.sprite_id
     if sprite_id == OW_FALLING_ROCKS_SPRITE_ID:
         rom.write_byte(sprite.address, 0)
