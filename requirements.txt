@@ -15,6 +15,7 @@ typing_extensions==4.15.0
 pyshortcuts==1.9.7
 pathspec==1.0.4
 kivymd==2.0.0
+setuptools>=75,<81
 
 # Legacy world dependencies that custom worlds rely on
 Pymem==1.14.0
