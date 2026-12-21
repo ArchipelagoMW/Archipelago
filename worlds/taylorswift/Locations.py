@@ -412,7 +412,16 @@ LOCATION_TABLE: dict[str, LocationData] = {
     "Patient Zero": LocationData("The Life of a Showgirl", False, True, False),
     "Cleveland!": LocationData("The Life of a Showgirl", False, True, False),
     "Pink Clouding": LocationData("The Life of a Showgirl", False, True, False),
-    "Babylon": LocationData("The Life of a Showgirl", False, True, False)
+    "Babylon": LocationData("The Life of a Showgirl", False, True, False),
+
+    # The Life of a Showgirl: The Acoustic Collection
+    "The Fate of Ophelia - Alone In My Tower Acoustic Version": LocationData("The Life of a Showgirl: The Acoustic Collection"),
+    "Elizabeth Taylor - So Glamorous Cabaret Version": LocationData("The Life of a Showgirl: The Acoustic Collection"),
+    "Opalite - Life Is A Song Acoustic Version": LocationData("The Life of a Showgirl: The Acoustic Collection"),
+    "Eldest Daughter - Now You're Home Acoustic Version": LocationData("The Life of a Showgirl: The Acoustic Collection"),
+    "Ruin The Friendship - My Advice Version": LocationData("The Life of a Showgirl: The Acoustic Collection"),
+    "Wi$h Li$t - Settled Down Acoustic Version": LocationData("The Life of a Showgirl: The Acoustic Collection"),
+    "The Life of a Showgirl (feat. Sabrina Carpenter) - Dressing Room Rehearsal Version": LocationData("The Life of a Showgirl: The Acoustic Collection"),
 }
 
 LOCATION_NAME_TO_ID = {

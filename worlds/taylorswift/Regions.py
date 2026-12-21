@@ -35,6 +35,7 @@ ALBUM_REGIONS: dict[str, str] = {
     "Midnights":                   "include_midnights",
     "The Tortured Poets Department": "include_ttpd",
     "The Life of a Showgirl":      "include_tloas",
+    "The Life of a Showgirl: The Acoustic Collection": "include_showgirl_acoustic",
 }
 
 

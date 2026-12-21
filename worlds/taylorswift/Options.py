@@ -94,6 +94,11 @@ class IncludeTLOAS(Toggle):
     display_name = "Include The Life of a Showgirl"
 
 
+class IncludeShowgirlAcoustic(Toggle):
+    """Include the album The Life of a Showgirl: The Acoustic Collection in the shuffling."""
+    display_name = "Include The Life of a Showgirl: The Acoustic Collection"
+
+
 class IncludeVaultTracks(Toggle):
     """Include the (from the vault) tracks in the shuffling."""
     display_name = "Include Vault Tracks"
@@ -132,6 +137,7 @@ class TaylorSwiftOptions(PerGameCommonOptions):
     include_midnights: IncludeMidnights
     include_ttpd: IncludeTTPD
     include_tloas: IncludeTLOAS
+    include_showgirl_acoustic: IncludeShowgirlAcoustic
     include_vault_tracks: IncludeVaultTracks
     include_re_recordings: IncludeReRecordings
     include_deluxe: IncludeDeluxe
@@ -157,6 +163,7 @@ option_groups = [
         IncludeMidnights,
         IncludeTTPD,
         IncludeTLOAS,
+        IncludeShowgirlAcoustic,
     ]),
     OptionGroup("Song Options", [
         IncludeVaultTracks,

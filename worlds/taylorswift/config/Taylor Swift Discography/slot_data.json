@@ -83,6 +83,10 @@
     "include_extra": {
       "type": "song_option",
       "display_name": "Include Extra"
+    },
+    "include_showgirl_acoustic": {
+      "type": "album",
+      "display_name": "The Life of a Showgirl: The Acoustic Collection"
     }
   }
 }

@@ -77,6 +77,7 @@ class TaylorSwiftWorld(World, UTMixin):
             "include_midnights": self.options.include_midnights.value,
             "include_ttpd": self.options.include_ttpd.value,
             "include_tloas": self.options.include_tloas.value,
+            "include_showgirl_acoustic": self.options.include_showgirl_acoustic.value,
             "include_vault_tracks": self.options.include_vault_tracks.value,
             "include_re_recordings": self.options.include_re_recordings.value,
             "include_deluxe": self.options.include_deluxe.value,
