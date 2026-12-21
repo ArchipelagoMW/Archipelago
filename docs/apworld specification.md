@@ -80,7 +80,7 @@ will be packaged into an `.apworld` with a manifest file inside of it that looks
     "minimum_ap_version": "0.6.4", 
     "world_version": "2.1.4",
     "authors": ["NewSoupVi"],
-    "version": 7,
+    "version": 8,
     "compatible_version": 7,
     "game": "Game Name"
 }
@@ -105,8 +105,8 @@ and it will be packaged into an `.apworld` manifest that also includes the conta
     "game": ["Game A", "Game B"],
     "world_version": "1.0.0",
     "authors": ["NewSoupVi"],
-    "version": 7,
-    "compatible_version": 7
+    "version": 8,
+    "compatible_version": 8
 }
 ```
 
