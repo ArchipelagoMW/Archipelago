@@ -1868,6 +1868,48 @@
           "type": "deluxe"
         }
       ]
+    },
+    {
+      "name": "The Life of a Showgirl: The Acoustic Collection",
+      "type": "album",
+      "full_album_unlock": true,
+      "songs": [
+        {
+          "title": "The Fate of Ophelia - Alone In My Tower Acoustic Version",
+          "location": "The Fate of Ophelia - Alone In My Tower Acoustic Version",
+          "type": "normal"
+        },
+        {
+          "title": "Elizabeth Taylor - So Glamorous Cabaret Version",
+          "location": "Elizabeth Taylor - So Glamorous Cabaret Version",
+          "type": "normal"
+        },
+        {
+          "title": "Opalite - Life Is A Song Acoustic Version",
+          "location": "Opalite - Life Is A Song Acoustic Version",
+          "type": "normal"
+        },
+        {
+          "title": "Eldest Daughter - Now You're Home Acoustic Version",
+          "location": "Eldest Daughter - Now You're Home Acoustic Version",
+          "type": "normal"
+        },
+        {
+          "title": "Ruin The Friendship - My Advice Version",
+          "location": "Ruin The Friendship - My Advice Version",
+          "type": "normal"
+        },
+        {
+          "title": "Wi$h Li$t - Settled Down Acoustic Version",
+          "location": "Wi$h Li$t - Settled Down Acoustic Version",
+          "type": "normal"
+        },
+        {
+          "title": "The Life of a Showgirl (feat. Sabrina Carpenter) - Dressing Room Rehearsal Version",
+          "location": "The Life of a Showgirl (feat. Sabrina Carpenter) - Dressing Room Rehearsal Version",
+          "type": "normal"
+        }
+      ]
     }
   ]
 }

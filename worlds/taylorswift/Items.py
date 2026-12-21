@@ -40,7 +40,8 @@ ITEM_NAME_TO_ID = {
     "Studio Session": 2010,
     "Friendship Bracelet": 2011,
     "Audio Reversal": 2012,
-    "Folklore: The Long Pond Studio Sessions": 2013
+    "Folklore: The Long Pond Studio Sessions": 2013,
+    "The Life of a Showgirl: The Acoustic Collection": 2014
 }
 
 DEFAULT_ITEM_CLASSIFICATIONS = {
@@ -61,6 +62,7 @@ DEFAULT_ITEM_CLASSIFICATIONS = {
     "The Tortured Poets Department": ItemClassification.progression,
     "The Life of a Showgirl": ItemClassification.progression,
     "Folklore: The Long Pond Studio Sessions": ItemClassification.progression,
+    "The Life of a Showgirl: The Acoustic Collection": ItemClassification.progression,
     "Vault Tracks": ItemClassification.progression,
     "Re-recordings": ItemClassification.progression,
     "Easter Egg": ItemClassification.filler,
@@ -89,6 +91,7 @@ ALBUM_OPTIONS = {
     "The Tortured Poets Department": "include_ttpd",
     "The Life of a Showgirl": "include_tloas",
     "Folklore: The Long Pond Studio Sessions": "include_long_pond",
+    "The Life of a Showgirl: The Acoustic Collection": "include_showgirl_acoustic",
 }
 
 ALBUM_OPTION_TO_NAME = {
