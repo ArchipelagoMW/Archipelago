@@ -51,3 +51,8 @@ class Trap:
     trap("Tired Trap")
     trap("Injury Trap")
     trap("Reverse Trap")
+    trap("Zelda Trap")
+    trap("Shorts Trap")
+    trap("Zoom Trap")
+    trap("Traps Trap")
+    trap("Slippery Trap")
