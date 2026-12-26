@@ -14,7 +14,11 @@ from typing import (Any, ClassVar, Dict, List, Literal, NamedTuple,
                     Optional, Protocol, Set, Tuple, Union, TYPE_CHECKING, overload)
 import dataclasses
 
-from typing_extensions import NotRequired, TypedDict
+from typing import (Any, ClassVar, Dict, List, Literal, NamedTuple, NotRequired,
+                    Optional, Protocol, Set, Tuple, TypedDict, Union, TYPE_CHECKING, overload)
+import dataclasses
+
+from typing_extensions import deprecated
 
 import NetUtils
 import Options
@@ -424,6 +428,17 @@ class MultiWorld():
     def get_location(self, location_name: str, player: int) -> Location:
         return self.regions.location_cache[player][location_name]
 
+    @overload
+    def get_all_state(self, *, allow_partial_entrances: bool = False, collect_pre_fill_items: bool = True,
+                      perform_sweep: bool = True) -> CollectionState:
+        ...
+
+    @overload
+    @deprecated("MultiWorld.get_all_state no longer caches all_state and so the use_cache argument will be removed.")
+    def get_all_state(self, use_cache: bool | None = None, allow_partial_entrances: bool = False,
+                      collect_pre_fill_items: bool = True, perform_sweep: bool = True) -> CollectionState:
+        ...
+
     def get_all_state(self, use_cache: bool | None = None, allow_partial_entrances: bool = False,
                       collect_pre_fill_items: bool = True, perform_sweep: bool = True) -> CollectionState:
         """
@@ -441,10 +456,8 @@ class MultiWorld():
 
         :return: The completed CollectionState.
         """
-        if __debug__ and use_cache is not None:
-            # TODO swap to Utils.deprecate when we want this to crash on source and warn on frozen
-            warnings.warn("multiworld.get_all_state no longer caches all_state and this argument will be removed.",
-                          DeprecationWarning)
+        if use_cache is not None:
+            Utils.deprecate("MultiWorld.get_all_state no longer caches all_state and so the use_cache argument will be removed.")
         ret = CollectionState(self, allow_partial_entrances)
 
         for item in self.itempool:
