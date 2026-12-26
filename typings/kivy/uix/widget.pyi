@@ -1,6 +1,6 @@
 """ FillType_* is not a real kivy type - just something to fill unknown typing. """
 
-from typing import Any, Optional, Protocol
+from typing import Any, Generator, Optional, Protocol
 from ..graphics.texture import FillType_Drawable, FillType_Vec
 
 
@@ -29,3 +29,5 @@ class Widget:
              size: Optional[FillType_BindCallback] = ...) -> None: ...
 
     def refresh(self) -> None: ...
+
+    def walk(self, restrict: bool = False, loopback: bool = False) -> Generator["Widget", None, None]: ...

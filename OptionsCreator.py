@@ -7,8 +7,9 @@ if __name__ == "__main__":
 from kvui import (ThemedApp, ScrollBox, MainLayout, ContainerLayout, dp, Widget, MDBoxLayout, TooltipLabel, MDLabel,
                   ToggleButton, MarkupDropdown)
 from kivy.clock import Clock
+from kivy.core.window import Window
 from kivy.uix.behaviors.button import ButtonBehavior
-from kivymd.uix.behaviors import RotateBehavior
+from kivymd.uix.behaviors import HoverBehavior, RotateBehavior
 from kivymd.uix.anchorlayout import MDAnchorLayout
 from kivymd.uix.expansionpanel import MDExpansionPanel, MDExpansionPanelContent, MDExpansionPanelHeader
 from kivymd.uix.list import MDListItem, MDListItemTrailingIcon, MDListItemSupportingText
@@ -29,6 +30,7 @@ import typing
 import webbrowser
 import re
 from urllib.parse import urlparse
+from weakref import WeakSet
 from worlds.AutoWorld import AutoWorldRegister, World
 from Options import (Option, Toggle, TextChoice, Choice, FreeText, NamedRange, Range, OptionSet, OptionList,
                      OptionCounter, Visibility)
@@ -269,7 +271,21 @@ class OptionsCreator(ThemedApp):
         self.icon = r"data/icon.png"
         self.current_game = ""
         self.options = {}
+        self.hover_widgets: WeakSet[HoverBehavior] = WeakSet()
         super().__init__()
+
+    def bind_hover_widgets(self, root: Widget) -> None:
+        """Move a subtree's KivyMD hover handlers to the shared frame callback."""
+        for widget in root.walk(restrict=True):
+            if isinstance(widget, HoverBehavior):
+                Window.unbind(mouse_pos=widget.on_mouse_update)
+                self.hover_widgets.add(widget)
+
+    def update_hover(self, dt: float) -> None:
+        """Dispatch the latest mouse position to the widgets once per frame."""
+        pos = Window.mouse_pos
+        for widget in self.hover_widgets:
+            widget.on_mouse_update(Window, pos)
 
     @staticmethod
     def show_result_snack(text: str) -> None:
@@ -378,6 +394,7 @@ class OptionsCreator(ThemedApp):
             for choice in option.special_range_names
         ]
         box.range.slider.dropdown = MDDropdownMenu(caller=box.choice, items=items)
+        self.bind_hover_widgets(box.range.slider.dropdown)
         box.choice.bind(on_release=open_dropdown)
         self.options[name] = default
         return box
@@ -417,6 +434,7 @@ class OptionsCreator(ThemedApp):
             for choice in option.name_lookup
         ]
         dropdown = MDDropdownMenu(caller=main_button, items=items)
+        self.bind_hover_widgets(dropdown)
         self.options[name] = option.name_lookup[option.default] if not default_string else option.default
         return main_button
 
@@ -565,6 +583,7 @@ class OptionsCreator(ThemedApp):
         return option_base
 
     def create_options_panel(self, world_button: WorldButton):
+        self.hover_widgets = self.main_hover_widgets.copy()
         self.option_layout.clear_widgets()
         self.options.clear()
         cls: typing.Type[World] = world_button.world_cls
@@ -630,8 +649,11 @@ class OptionsCreator(ThemedApp):
                 group_item.add_widget(group_header)
                 for name, option in options:
                     group_content.add_widget(self.create_option(option, name, cls))
+                # Collapsed content is outside the expansion box's widget tree.
+                self.bind_hover_widgets(group_content)
                 group_item.add_widget(group_content) # must be added *after* the contents have been added
                 expansion_box.layout.add_widget(group_item)
+            self.bind_hover_widgets(expansion_box)
             self.option_layout.add_widget(expansion_box)
         self.game_label.text = f"Game: {self.current_game}"
 
@@ -683,6 +705,9 @@ class OptionsCreator(ThemedApp):
         self.game_label = self.container.ids.game
         self.name_input = self.container.ids.player_name
         self.option_layout = self.container.ids.options
+        self.bind_hover_widgets(self.container)
+        self.main_hover_widgets = self.hover_widgets.copy()
+        Window.bind(mouse_pos=Clock.create_trigger(self.update_hover))
 
         def set_height(instance, value):
             instance.height = value[1]
