@@ -46,7 +46,7 @@ Expectations for those with triage permissions for issues/pull requests on the A
 
 Docs relevant to implementing an Archipelago integration. The [Running From Source](#running-from-source) doc is a
 prerequisite for working on an APWorld, and if intending to merge a world into the main Archipelago repo, some of the
-other [general information docs](#general) will be relevant as well.
+other [general information docs](#generalmain-repository) will be relevant as well.
 
 ### [Adding Games](/docs/adding%20games.md)
 
