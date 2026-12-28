@@ -351,24 +351,17 @@ def _give_item(ctx: TWWContext, item_id: int) -> bool:
 
 async def give_items(ctx: TWWContext) -> None:
     """
-    Give the player all outstanding items they have yet to receive.
+    Give the player the outstanding items they have yet to receive, stopping early if an item can't be given right now.
 
     :param ctx: The Wind Waker client context.
     """
     if check_ingame() and dolphin_memory_engine.read_byte(CURR_STAGE_ID_ADDR) != 0xFF:
-        # Read the expected index of the player, which is the index of the next item they're expecting to receive.
-        # The expected index starts at 0 for a fresh save file.
-        expected_idx = read_short(EXPECTED_INDEX_ADDR)
-
-        # Check if there are new items.
         received_items = ctx.items_received
-        if len(received_items) <= expected_idx:
-            # There are no new items.
-            return
 
         # Loop through items to give.
-        # Give the player all items at an index greater than or equal to the expected index.
-        for idx, item in enumerate(received_items[expected_idx:], start=expected_idx):
+        # Read the expected index before every item, since loading a save file or save state can change it at any time.
+        while (idx := read_short(EXPECTED_INDEX_ADDR)) < len(received_items):
+            item = received_items[idx]
             item_name = LOOKUP_ID_TO_NAME[item.item]
             item_id = ITEM_TABLE[item_name].item_id
             assert item_id is not None
@@ -377,9 +370,9 @@ async def give_items(ctx: TWWContext) -> None:
             if item_name == "Progressive Magic Meter" and any(prev.item == item.item for prev in received_items[:idx]):
                 item_id = 0xB2
 
-            # Attempt to give the item and increment the expected index.
-            while not _give_item(ctx, item_id):
-                await asyncio.sleep(0.01)
+            # If the item can't be given right now, stop.
+            if not _give_item(ctx, item_id):
+                return
 
             # Increment the expected index.
             write_short(EXPECTED_INDEX_ADDR, idx + 1)
