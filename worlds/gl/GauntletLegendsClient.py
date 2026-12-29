@@ -8,7 +8,7 @@ import traceback
 import subprocess
 import Patch
 
-from typing import Optional
+from typing import Callable, Optional
 from BaseClasses import ItemClassification
 from CommonClient import ClientCommandProcessor, CommonContext, get_base_parser, gui_enabled, logger, server_loop
 from NetUtils import ClientStatus, NetworkItem
@@ -48,6 +48,11 @@ MOD_PLAYERS_LIST = 0x3FC7D0
 MOD_COMPASS_COUNT = 0x3FC7D4
 
 GOAL_POLLS = 5
+REPLY_TIMEOUT = 1.0
+
+
+class RetroArchTimeout(Exception):
+    """RetroArch did not answer in time, e.g. because it is loading, paused or closed."""
 
 
 class RetroSocket:
@@ -63,38 +68,53 @@ class RetroSocket:
         except Exception as e:
             raise Exception("An error occurred while sending a message.")
 
-    async def read(self, message: str) -> Optional[bytes]:
-        self.send(message)
-        try:
-            response = await asyncio.wait_for(asyncio.get_event_loop().sock_recv(self.socket, 30000), 1.0)
-            data = response.decode().strip("\n").split(" ")
-            b = b""
-            for s in data[2:]:
-                if "-1" in s:
-                    raise Exception("Client tried to read from an invalid address or ROM is not open...")
-                b += bytes.fromhex(s)
-            return b
-        except asyncio.TimeoutError:
-            logger.error("Timeout while waiting for socket response...")
-            await asyncio.sleep(2)
-            return None
-        except ConnectionResetError:
-            logger.error("The connection was reset...")
-            await asyncio.sleep(2)
-            return None
-        except OSError as e:
-            logger.error(f"Socket error during read: {e}")
-            await asyncio.sleep(2)
-            return None
+    def _discard_stale_replies(self):
+        """Drop replies to earlier requests that arrived after we stopped waiting for them."""
+        while True:
+            try:
+                self.socket.recv(65535)
+            except ConnectionResetError:
+                # Windows reports an earlier "port unreachable" here; it clears once read
+                continue
+            except OSError:
+                # Nothing left to read (BlockingIOError), or nothing sent yet (WSAEINVAL on Windows)
+                return
 
-    async def status(self) -> str:
-        message = "GET_STATUS"
+    async def _request(self, message: str, is_reply: Callable[[list[str]], bool]) -> str:
+        """Send a command and return its reply, skipping datagrams that answer a different command."""
+        self._discard_stale_replies()
         self.send(message)
+        loop = asyncio.get_running_loop()
+        async with asyncio.timeout(REPLY_TIMEOUT):
+            while True:
+                reply = (await loop.sock_recv(self.socket, 65535)).decode(errors="replace").strip("\n")
+                if is_reply(reply.split(" ")):
+                    return reply
+
+    async def read(self, address: int, size: int) -> bytes:
+        """Read memory from the running game. Raises RetroArchTimeout if there is no answer."""
+        def is_reply(parts: list[str]) -> bool:
+            # RetroArch echoes the command and the address, e.g. "READ_CORE_RAM 3fc7f0 31 34 ..."
+            try:
+                return parts[0] == READ and int(parts[1], 16) == address
+            except (IndexError, ValueError):
+                return False
+
         try:
-            data = await asyncio.wait_for(asyncio.get_event_loop().sock_recv(self.socket, 4096), 1.0)
-            return data.decode()
-        except (asyncio.TimeoutError, ConnectionResetError, OSError):
-            pass
+            reply = await self._request(message_format(READ, f"0x{address:x} {size}"), is_reply)
+        except OSError as e:  # includes TimeoutError
+            raise RetroArchTimeout from e
+        data = reply.split(" ")[2:]
+        if "-1" in data:
+            raise Exception("Client tried to read from an invalid address or ROM is not open...")
+        return bytes.fromhex("".join(data))
+
+    async def status(self) -> Optional[str]:
+        """Return RetroArch's status, or None if it did not answer."""
+        try:
+            return await self._request("GET_STATUS", lambda parts: parts[0] == "GET_STATUS")
+        except OSError:  # includes TimeoutError
+            return None
 
 
 def message_format(arg: str, params: str) -> str:
@@ -253,13 +273,17 @@ class GauntletLegendsContext(CommonContext):
 
     async def wait_for_mod_clear(self, poll_interval: float = 0.05):
         while True:
-            mod_data = await self.socket.read(message_format(READ, f"0x{MOD_ITEM_ID:x} 12"))
+            try:
+                mod_data = await self.socket.read(MOD_ITEM_ID, 12)
+            except RetroArchTimeout:
+                # Keep waiting: giving up halfway through giving an item could give it twice
+                mod_data = b""
             if mod_data and all(byte == 0 for byte in mod_data):
                 return True
             await asyncio.sleep(poll_interval)
 
     async def _read_ram(self, address: int, size: int) -> bytes:
-        return await self.socket.read(message_format(READ, f"0x{address:x} {size}"))
+        return await self.socket.read(address, size)
 
     async def _read_ram_int(self, address: int, size: int, signed: bool = False) -> int:
         data = await self._read_ram(address, size)
@@ -277,8 +301,9 @@ class GauntletLegendsContext(CommonContext):
         return (val & 0xF) == 0x8 or (val & 0xF) == 0x1
 
     async def get_seed_name(self) -> str:
+        """Return the seed name stored in the running game, or "" if it is not available yet."""
         seed_name = await self._read_ram(0x3FC7F0, 0x10)
-        return seed_name.decode("utf-8").strip()
+        return seed_name.decode("utf-8", errors="replace").strip("\x00 ")
 
     async def scout_locations(self, ctx: "GauntletLegendsContext") -> None:
         try:
@@ -559,11 +584,25 @@ class GauntletLegendsContext(CommonContext):
 
 async def gl_sync_task(ctx: GauntletLegendsContext):
     logger.info("Starting N64 connector...")
+    logger.info("Attempting to connect to Retroarch...")
+    last_notice = ""
+
+    def notify_once(message: str):
+        """Log a waiting message once instead of on every poll."""
+        nonlocal last_notice
+        if message != last_notice:
+            logger.info(message)
+            last_notice = message
+
     while not ctx.exit_event.is_set():
         try:
             if not ctx.retro_connected:
-                logger.info("Attempting to connect to Retroarch...")
                 status = await ctx.socket.status()
+                if status is None:
+                    notify_once("Waiting for RetroArch. Make sure it is running and that "
+                                "Settings -> Network -> Network Commands is On (port 55355).")
+                    await asyncio.sleep(2)
+                    continue
                 ctx.retro_connected = True
                 ctx.rom_loaded = "CONTENTLESS" not in status
                 logger.info("Connected to Retroarch")
@@ -571,8 +610,8 @@ async def gl_sync_task(ctx: GauntletLegendsContext):
 
             if not ctx.rom_loaded:
                 status = await ctx.socket.status()
-                if "CONTENTLESS" in status:
-                    logger.info("No ROM loaded, waiting...")
+                if status is None or "CONTENTLESS" in status:
+                    notify_once("No ROM loaded, waiting...")
                     await asyncio.sleep(3)
                     continue
                 logger.info("ROM Loaded")
@@ -583,6 +622,12 @@ async def gl_sync_task(ctx: GauntletLegendsContext):
                 continue
 
             seed_name = await ctx.get_seed_name()
+            if not seed_name:
+                notify_once("Waiting for the game to finish loading. If this does not go away, make sure RetroArch "
+                            "is running the patched ROM (the .z64 created next to your .apgl file).")
+                await asyncio.sleep(1)
+                continue
+            last_notice = ""
             if seed_name != ctx.seed_name[0:16]:
                 logger.info(f"ROM seed does not match room seed ({seed_name} != {ctx.seed_name}), "
                             f"please load the correct ROM.")
@@ -626,6 +671,10 @@ async def gl_sync_task(ctx: GauntletLegendsContext):
             else:
                 ctx.goal_streak = 0
 
+        except RetroArchTimeout:
+            logger.info("RetroArch stopped responding, reconnecting...")
+            ctx.retro_connected = False
+            await asyncio.sleep(1)
         except Exception as e:
             logger.error(f"Error: {e}\n{traceback.format_exc()}")
             ctx.socket = RetroSocket()
@@ -694,7 +743,18 @@ async def _launch_retroarch(rom_path: str):
 
 
 async def _patch_and_launch_game(patch_file: str):
-    metadata, output_file = Patch.create_rom_file(patch_file)
+    try:
+        metadata, output_file = Patch.create_rom_file(patch_file)
+    except Exception as e:
+        logger.exception("Failed to patch the ROM")
+        if isinstance(e, KeyError):
+            reason = (f"This patch file has no {e} value, so it was probably generated with a different version of "
+                      f"Gauntlet Legends. Ask the host to update and generate the game again.")
+        else:
+            reason = f"{e}\n\nThe ROM must be an unmodified US copy in .z64 format."
+        Utils.messagebox("Gauntlet Legends: could not create the patched ROM", reason, error=True)
+        raise
+    logger.info(f"Created patched ROM: {output_file}")
     await _patch_opt()
     await _launch_retroarch(output_file)
 
