@@ -6,16 +6,40 @@ import sys
 import time
 import traceback
 import zipfile
+import kvui
 from enum import Enum
 from enum import Flag
 from typing import Callable, Optional, Any, Dict
+
+from . import get_world_version
 
 from worlds.no100f import NO100FContainer
 import dolphin_memory_engine
 
 import Utils
-from CommonClient import CommonContext, server_loop, gui_enabled, ClientCommandProcessor, logger, \
-    get_base_parser
+from CommonClient import server_loop, gui_enabled, logger, get_base_parser
+
+# Workaround Fix as UT Seems to have some odd Scrolling behavior on my end?
+from kivy.effects.scroll import ScrollEffect
+
+if not hasattr(ScrollEffect, "reset_scale"):
+    ScrollEffect.reset_scale = lambda self, *args, **kwargs: None
+
+if not hasattr(ScrollEffect, "convert_overscroll"):
+    ScrollEffect.convert_overscroll = lambda self, *args, **kwargs: None
+
+# Load Universal Tracker
+tracker_loaded: bool = False
+try:
+    from worlds.tracker.TrackerClient import (
+        TrackerCommandProcessor as ClientCommandProcessor,
+        TrackerGameContext as CommonContext,
+        UT_VERSION
+    )
+
+    tracker_loaded = True
+except ImportError:
+    from CommonClient import ClientCommandProcessor, CommonContext
 
 
 class CheckTypes(Flag):
@@ -8153,9 +8177,13 @@ class NO100FContext(CommonContext):
     command_processor = NO100FCommandProcessor
     game = "Scooby-Doo! Night of 100 Frights"
     items_handling = 0b111  # full remote
+    slot_data: dict[str, Utils.Any] = None
+    tags = set()
 
     def __init__(self, server_address, password):
         super().__init__(server_address, password)
+        self.client_version = tuple(get_world_version())
+        self.server_version = None
         self.items_received_2 = []
         self.dolphin_sync_task = None
         self.dolphin_status = CONNECTION_INITIAL_STATUS
@@ -8197,17 +8225,68 @@ class NO100FContext(CommonContext):
         self.DLDS2_keys = 0
         self.SYTS1_keys = 0
 
+    def _normalize_version(self, v):
+        return tuple(v[i] if i < len(v) else 0 for i in range(4))
+
+    def run_generator(self, *args, **kwargs):
+        if tracker_loaded:
+            super().run_generator(*args, **kwargs)
+
+    def make_gui(self):
+        ui = super().make_gui()
+        client_ver = '.'.join(map(str, self.client_version))
+        title = f"NO100F Client v{client_ver}"
+        if tracker_loaded:
+            try:
+                from worlds.tracker.TrackerClient import UT_VERSION
+                title += f" | Universal Tracker {UT_VERSION}"
+            except Exception:
+                pass
+        # AP version is added behind this automatically
+        title += " | Archipelago"
+        ui.base_title = title
+        return ui
+
+    def _update_window_title(self):
+        if not hasattr(self, "ui") or not getattr(self.ui, "root", None):
+            return
+
+        client_ver = '.'.join(map(str, self.client_version))
+        title = f"NO100F Client v{client_ver}"
+
+        if self.server_version:
+            server_ver = '.'.join(map(str, self.server_version))
+            title += f" | Host v{server_ver}"
+        else:
+            title += " | Host v?"
+
+        if tracker_loaded:
+            try:
+                from worlds.tracker.TrackerClient import UT_VERSION
+                title += f" | Universal Tracker {UT_VERSION}"
+            except Exception:
+                pass
+
+        title += " | Archipelago"
+
+        try:
+            self.ui.base_title = title
+            self.ui.root.title(title)
+        except Exception:
+            pass
+
     async def disconnect(self, allow_autoreconnect: bool = False):
         self.auth = None
         await super().disconnect(allow_autoreconnect)
 
     def on_package(self, cmd: str, args: dict):
+        super().on_package(cmd, args)
         if cmd == 'Connected':
             self.current_scene_key = f"NO100F_current_scene_T{self.team}_P{self.slot}"
             self.set_notify(self.current_scene_key)
             self.last_rev_index = -1
             self.items_received_2 = []
-            self.included_check_types = CheckTypes.UPGRADES
+            self.slot_data = args["slot_data"]
             if 'death_link' in args['slot_data']:
                 Utils.async_start(self.update_death_link(bool(args['slot_data']['death_link'])))
             if 'include_monster_tokens' in args['slot_data'] and args['slot_data']['include_monster_tokens']:
@@ -8230,6 +8309,31 @@ class NO100FContext(CommonContext):
                 self.token_count = args['slot_data']['token_count']
             if 'snack_count' in args['slot_data']:
                 self.snack_count = args['slot_data']['snack_count']
+
+            # Version handling
+            raw_version = self.slot_data.get("world_version")
+            if raw_version:
+                self.server_version = tuple(raw_version)
+            else:
+                self.server_version = None
+
+            client_v = self._normalize_version(self.client_version)
+            server_v = self._normalize_version(self.server_version) if self.server_version else None
+
+            if server_v:
+                 if client_v[:2] != server_v[:2]:
+                    logger.warning(
+                        f"Incompatible version! Host: {server_v}, Client: {client_v}. "
+                        f"(Replace your apworld + restart Archipelago)"
+                    )
+                 elif client_v != server_v:
+                    logger.info(
+                        f"Minor version difference. Host: {server_v}, Client: {client_v}. "
+                        f"(Universal Tracker may not work correctly)"
+                    )
+            else:
+                logger.info("Host world version unknown.")
+
         if cmd == 'ReceivedItems':
             if args["index"] >= self.last_rev_index:
                 self.last_rev_index = args["index"]
@@ -8237,6 +8341,9 @@ class NO100FContext(CommonContext):
                     self.items_received_2.append((item, self.last_rev_index))
                     self.last_rev_index += 1
             self.items_received_2.sort(key=lambda v: v[1])
+
+        # Update title after connect
+        self._update_window_title()
 
     def on_deathlink(self, data: Dict[str, Any]) -> None:
         super().on_deathlink(data)
@@ -8253,18 +8360,6 @@ class NO100FContext(CommonContext):
             logger.info('Awaiting connection to Dolphin to get player information')
             return
         await self.send_connect()
-
-    def run_gui(self):
-        from kvui import GameManager
-
-        class NO100FManager(GameManager):
-            logging_pairs = [
-                ("Client", "Archipelago")
-            ]
-            base_title = "Archipelago Scooby Doo: Night of 100 Frights Client"
-
-        self.ui = NO100FManager(self)
-        self.ui_task = asyncio.create_task(self.ui.async_run(), name="UI")
 
 
 def _is_ptr_valid(ptr):
@@ -8359,10 +8454,10 @@ def _give_powerup(ctx: NO100FContext, bit: int):
             dolphin_memory_engine.write_word(UPGRADE_INVENTORY_ADDR, cur_upgrades)
 
     if bit == 9:    # Progressive Jump Upgrade
-        if not cur_upgrades & 2 ** 9:
-            cur_upgrades += 2 ** 9
-        elif not cur_upgrades & 2 ** 12:
-            cur_upgrades += 2 ** 12
+        #if not cur_upgrades & 2 ** 9:
+        #    cur_upgrades += 2 ** 9
+        #elif not cur_upgrades & 2 ** 12:
+        #    cur_upgrades += 2 ** 12
         if ctx.isRev1:
             dolphin_memory_engine.write_word(UPGRADE_INVENTORY_ADDR_REV1, cur_upgrades)
         else:

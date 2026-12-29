@@ -3,8 +3,10 @@ import json
 import logging
 import os
 import zipfile
-import typing
+from typing import Dict, Any
 from multiprocessing import Process
+from importlib.resources import files
+from pathlib import Path
 
 import Utils
 from BaseClasses import Item, Tutorial, ItemClassification
@@ -20,6 +22,18 @@ from .Regions import create_regions
 from .Rules import set_rules
 from .names import ItemNames, ConnectionNames
 
+def get_world_version():
+    try:
+        data = json.loads(
+            files(__package__).joinpath("archipelago.json").read_text(encoding="utf-8") # Make sure archipelago.json has the right "world_version", and is inside the "no100f" folder.
+        )
+
+        version = data.get("world_version", "0.0.0")
+        return tuple(int(x) for x in version.split("."))
+
+    except Exception as e:
+        print(f"Failed to load world version: {e}")
+        return (0, 0, 0)
 
 def run_client(ap_url=None):
     print('running Scooby-Doo! NO100F client')
@@ -55,7 +69,7 @@ class NO100FContainer(APPlayerContainer):
     zip_version: int = 1
     logger = logging.getLogger("NO100FPatch")
 
-    def __init__(self, *args: typing.Any, **kwargs: typing.Any) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         if 'seed' in kwargs:
             self.include_monster_tokens: int = kwargs['include_monster_tokens']
             self.include_snacks: int = kwargs['include_snacks']
@@ -281,6 +295,38 @@ class NightOf100FrightsWorld(World):
     location_name_to_id = location_table
     web = NO100FWeb()
 
+    # this is how we tell the Universal Tracker we want to use re_gen_passthrough
+    @staticmethod
+    def interpret_slot_data(slot_data: Dict[str, Any]) -> Dict[str, Any]:
+        return slot_data
+
+    # and this is how we tell Universal Tracker we don't need the yaml
+    ut_can_gen_without_yaml = True
+
+    def generate_early(self) -> None:
+        # implement .yaml-less Universal Tracker support
+        if getattr(self.multiworld, "generation_is_fake", False):
+            if hasattr(self.multiworld, "re_gen_passthrough"):
+                re_gen_passthrough = getattr(self.multiworld, "re_gen_passthrough")
+
+                if "Scooby-Doo! Night of 100 Frights" in re_gen_passthrough:
+                    slot_data = re_gen_passthrough["Scooby-Doo! Night of 100 Frights"]
+                    self.options.death_link.value = slot_data["death_link"]
+                    self.options.include_monster_tokens.value = slot_data["include_monster_tokens"]
+                    self.options.include_keys.value = slot_data["include_keys"]
+                    self.options.include_warpgates.value = slot_data["include_warpgates"]
+                    self.options.include_snacks.value = slot_data["include_snacks"]
+                    self.options.completion_goal.value = slot_data["completion_goal"]
+                    self.options.boss_count.value = slot_data["boss_count"]
+                    self.options.token_count.value = slot_data["token_count"]
+                    self.options.snack_count.value = slot_data["snack_count"]
+                    self.options.advanced_logic.value = slot_data["advanced_logic"]
+                    self.options.expert_logic.value = slot_data["expert_logic"]
+                    self.options.creepy_early.value = slot_data["creepy_early"]
+                    self.options.speedster.value = slot_data["speedster"]
+
+            return
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.snack_counter: int = 0
@@ -349,23 +395,27 @@ class NightOf100FrightsWorld(World):
     def create_regions(self):
         create_regions(self.multiworld, self.options, self.player)
 
-    def fill_slot_data(self):
-        return {
-            "death_link": self.options.death_link.value,
-            "include_monster_tokens": self.options.include_monster_tokens.value,
-            "include_keys": self.options.include_keys.value,
-            "include_warpgates": self.options.include_warpgates.value,
-            "include_snacks": self.options.include_snacks.value,
-            "completion_goal": self.options.completion_goal.value,
-            "boss_count": self.options.boss_count.value,
-            "token_count": self.options.token_count.value,
-            "snack_count": self.options.snack_count.value,
-            "advanced_logic": self.options.advanced_logic.value,
-            "expert_logic": self.options.expert_logic.value,
-            "creepy_early": self.options.creepy_early.value,
-            "speedster": self.options.speedster.value,
-        }
+    def get_options_as_dict(self) -> Dict[str, Any]:
+       return self.options.as_dict(
+          "death_link",
+          "include_monster_tokens",
+          "include_keys",
+          "include_warpgates",
+          "include_snacks",
+          "completion_goal",
+          "boss_count",
+          "token_count",
+          "snack_count",
+          "advanced_logic",
+          "expert_logic",
+          "creepy_early",
+          "speedster"
+       )
 
+    def fill_slot_data(self):
+        slot_data = self.get_options_as_dict()
+        slot_data["world_version"] = list(get_world_version())
+        return slot_data
     def create_item(self, name: str,) -> Item:
         item_data = item_table[name]
         classification = item_data.classification
