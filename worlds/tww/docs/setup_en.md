@@ -43,14 +43,15 @@ file will be named `TWW AP_YYYYY_P# (<name>).iso`, where `YYYYY` is the seed nam
 is your player (slot) name. Verify that the values are correct for the multiworld.
 5. Open Dolphin and use it to open the randomized ISO.
 6. Start `ArchipelagoLauncher.exe` (without `.exe` on Linux) and choose `The Wind Waker Client`, which will open the
-text client. If Dolphin is not already open, or you have yet to start a new file, you will be prompted to do so.
+text client. If Dolphin is not already open, you will be prompted to open it.
     * Once you've opened the ISO in Dolphin, the client should say "Dolphin connected successfully.".
 7. Connect to the room by entering the server name and port number at the top and pressing `Connect`. For rooms hosted
 on the website, this will be `archipelago.gg:<port>`, where `<port>` is the port number. If a game is hosted from the
 `ArchipelagoServer.exe` (without `.exe` on Linux), the port number will default to `38281` but may be changed in the
 `host.yaml`.
 8. If you've opened an ISO corresponding to the multiworld to which you are connected, it should authenticate your slot
-name automatically when you start a new save file.
+name automatically, even before you load a save file. You will start sending and receiving items once you start a new
+save file or load an existing one.
 
 ## Troubleshooting
 

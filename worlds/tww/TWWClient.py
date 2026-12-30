@@ -58,6 +58,9 @@ CURR_STAGE_ID_ADDR = 0x803C53A4
 # This address is used to check the stage name to verify that the player is in-game before sending items.
 CURR_STAGE_NAME_ADDR = 0x803C9D3C
 
+# The stage names while the player is not in-game: the boot logos, the title screen, and the file select screen.
+NOT_INGAME_STAGE_NAMES = ("", "sea_T", "Name")
+
 # This is an array of length 0x10 where each element is a byte and contains item IDs for items to give the player.
 # 0xFF represents no item. The array is read and cleared every frame.
 GIVE_ITEM_ARRAY_ADDR = 0x803FE87C
@@ -174,6 +177,7 @@ class TWWContext(CommonContext):
 
         """
         self.auth = None
+        self.awaiting_rom = False
         self.salvage_locations_map = {}
         self.current_stage_name = ""
         self.visited_stage_names = None
@@ -193,6 +197,7 @@ class TWWContext(CommonContext):
             self.awaiting_rom = True
             logger.info("Awaiting connection to Dolphin to get player information.")
             return
+        self.awaiting_rom = False
         await self.send_connect()
 
     def on_package(self, cmd: str, args: dict[str, Any]) -> None:
@@ -558,6 +563,10 @@ async def check_current_stage_changed(ctx: TWWContext) -> None:
     """
     new_stage_name = read_string(CURR_STAGE_NAME_ADDR, 8)
 
+    # The player may have left the game since the last check.
+    if new_stage_name in NOT_INGAME_STAGE_NAMES:
+        return
+
     # Special handling is required for the Cliff Plateau Isles Inner Cave exit, which exits out onto the sea stage
     # rather than a unique stage.
     if (
@@ -620,7 +629,7 @@ def check_ingame() -> bool:
 
     :return: `True` if the player is in-game, otherwise `False`.
     """
-    return read_string(CURR_STAGE_NAME_ADDR, 8) not in ["", "sea_T", "Name"]
+    return read_string(CURR_STAGE_NAME_ADDR, 8) not in NOT_INGAME_STAGE_NAMES
 
 
 async def dolphin_sync_task(ctx: TWWContext) -> None:
@@ -645,22 +654,26 @@ async def dolphin_sync_task(ctx: TWWContext) -> None:
 
         try:
             if dolphin_memory_engine.is_hooked() and ctx.dolphin_status == CONNECTION_CONNECTED_STATUS:
-                if not check_ingame():
+                ingame = check_ingame()
+                if not ingame:
                     # Reset the give item array while not in the game.
                     dolphin_memory_engine.write_bytes(GIVE_ITEM_ARRAY_ADDR, bytes([0xFF] * ctx.len_give_item_array))
-                    sleep_time = 0.1
-                    continue
-                if ctx.slot is not None:
+
+                    # Forget the checked locations and current stage, as reconnecting would send them to the server.
+                    ctx.locations_checked = set()
+                    ctx.current_stage_name = ""
+                if ctx.slot is None:
+                    # The slot name is part of the ISO, so the player can be authenticated before loading a save file.
+                    if not ctx.auth:
+                        ctx.auth = read_string(SLOT_NAME_ADDR, 0x40)
+                    if ctx.awaiting_rom:
+                        await ctx.server_auth()
+                elif ingame:
                     if "DeathLink" in ctx.tags:
                         await check_death(ctx)
                     await give_items(ctx)
                     await check_locations(ctx)
                     await check_current_stage_changed(ctx)
-                else:
-                    if not ctx.auth:
-                        ctx.auth = read_string(SLOT_NAME_ADDR, 0x40)
-                    if ctx.awaiting_rom:
-                        await ctx.server_auth()
                 sleep_time = 0.1
             else:
                 if ctx.dolphin_status == CONNECTION_CONNECTED_STATUS:
