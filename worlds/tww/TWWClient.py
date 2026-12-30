@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import time
 import traceback
 from typing import TYPE_CHECKING, Any, Optional
@@ -45,6 +46,10 @@ CURR_STAGE_CHESTS_BITFLD_ADDR = 0x803C5380
 CURR_STAGE_SWITCHES_BITFLD_ADDR = 0x803C5384
 CURR_STAGE_PICKUPS_BITFLD_ADDR = 0x803C5394
 
+# The identifier of the seed and slot the save file was made for.
+# Uses event flag bytes 0x5E and 0x5F.
+SAVE_SEED_IDENTIFIER_ADDR = 0x803C528A
+
 # The expected index for the following item that should be received. Uses event bits 0x60 and 0x61.
 EXPECTED_INDEX_ADDR = 0x803C528C
 
@@ -74,6 +79,10 @@ SLOT_NAME_ADDR = 0x803FE8A0
 # the value represents the new destination.
 # The chart name is inferrable from the chart's original destination.
 CHARTS_MAPPING_ADDR = 0x803FE8E0
+
+# The identifier of the seed and slot the ISO was made for.
+# New save files get a copy of it.
+ISO_SEED_IDENTIFIER_ADDR = 0x803FE942
 
 # This address contains the most recent spawn ID from which the player spawned.
 MOST_RECENT_SPAWN_ID_ADDR = 0x803C9D44
@@ -140,6 +149,10 @@ class TWWContext(CommonContext):
         self.awaiting_rom: bool = False
         self.has_send_death: bool = False
 
+        # Whether the player has been told that the ISO is the right one, or that the save file can't be checked.
+        self.iso_verified: bool = False
+        self.unknown_save_reported: bool = False
+
         # Bitfields used for checking locations.
         self.charts_bitfield: int
         self.chests_bitfields: dict[int, int]
@@ -178,6 +191,8 @@ class TWWContext(CommonContext):
         """
         self.auth = None
         self.awaiting_rom = False
+        self.iso_verified = False
+        self.unknown_save_reported = False
         self.salvage_locations_map = {}
         self.current_stage_name = ""
         self.visited_stage_names = None
@@ -632,6 +647,60 @@ def check_ingame() -> bool:
     return read_string(CURR_STAGE_NAME_ADDR, 8) not in NOT_INGAME_STAGE_NAMES
 
 
+def get_seed_identifier(seed_name: str, slot: int) -> int:
+    """
+    Get the identifier of a seed and slot.
+
+    The randomizer build does the same calculation, so changing it would make the client refuse existing ISOs.
+
+    :param seed_name: The seed name of the multiworld.
+    :param slot: The slot number of the player.
+    :return: The identifier. It is never 0, as that is what ISOs and save files from older randomizer builds have.
+    """
+    return 1 + int(hashlib.md5(f"AP_{seed_name}_P{slot}".encode()).hexdigest(), 16) % 0xFFFF
+
+
+async def check_seed_identifiers(ctx: TWWContext, ingame: bool) -> bool:
+    """
+    Check that the ISO was made for the connected seed and slot.
+
+    If in-game, check the save file as well. If either is the wrong one, disconnect from the server.
+
+    :param ctx: The Wind Waker client context.
+    :param ingame: Whether the player is in-game.
+    :return: `False` if the ISO or save file is the wrong one, otherwise `True`.
+    """
+    assert ctx.server_seed_name is not None and ctx.slot is not None
+    expected_identifier = get_seed_identifier(ctx.server_seed_name, ctx.slot)
+
+    iso_identifier = read_short(ISO_SEED_IDENTIFIER_ADDR)
+    if iso_identifier not in (0, expected_identifier):
+        logger.error(
+            "This ISO was made for a different multiworld or slot. "
+            "Check the ISO and the room address and then reconnect."
+        )
+        await ctx.disconnect()
+        return False
+    if iso_identifier != 0 and not ctx.iso_verified:
+        logger.info("This ISO was made for this seed and slot.")
+        ctx.iso_verified = True
+
+    if ingame:
+        save_identifier = read_short(SAVE_SEED_IDENTIFIER_ADDR)
+        if save_identifier not in (0, expected_identifier):
+            logger.error(
+                "This save file is for a different multiworld or slot. "
+                "Load the correct one or start a new one, then reconnect."
+            )
+            await ctx.disconnect()
+            return False
+        if save_identifier == 0 and not ctx.unknown_save_reported:
+            logger.info("The client can't tell which seed this save file is from, so make sure it's the right one.")
+            ctx.unknown_save_reported = True
+
+    return True
+
+
 async def dolphin_sync_task(ctx: TWWContext) -> None:
     """
     The task loop for managing the connection to Dolphin.
@@ -662,13 +731,16 @@ async def dolphin_sync_task(ctx: TWWContext) -> None:
                     # Forget the checked locations and current stage, as reconnecting would send them to the server.
                     ctx.locations_checked = set()
                     ctx.current_stage_name = ""
+
+                    # The next save file gets its own message.
+                    ctx.unknown_save_reported = False
                 if ctx.slot is None:
                     # The slot name is part of the ISO, so the player can be authenticated before loading a save file.
                     if not ctx.auth:
                         ctx.auth = read_string(SLOT_NAME_ADDR, 0x40)
                     if ctx.awaiting_rom:
                         await ctx.server_auth()
-                elif ingame:
+                elif await check_seed_identifiers(ctx, ingame) and ingame:
                     if "DeathLink" in ctx.tags:
                         await check_death(ctx)
                     await give_items(ctx)

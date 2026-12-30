@@ -52,6 +52,10 @@ on the website, this will be `archipelago.gg:<port>`, where `<port>` is the port
 8. If you've opened an ISO corresponding to the multiworld to which you are connected, it should authenticate your slot
 name automatically, even before you load a save file. You will start sending and receiving items once you start a new
 save file or load an existing one.
+    * The client should also state "This ISO was made for this seed and slot.". That won't prove you're in the right
+      room, as two rooms can be made from the same seed.
+    * ISOs and save files created with earlier randomizer builds will still work, but the client won't be able to verify
+      that they're correct.
 
 ## Troubleshooting
 
@@ -64,6 +68,9 @@ save file or load an existing one.
 * Do not run the Archipelago Launcher or Dolphin as an administrator on Windows.
 * If you encounter issues with authenticating, ensure that the randomized ROM is open in Dolphin and corresponds to the
   multiworld to which you are connecting.
+* If the client says your ISO or save file is for a different multiworld or slot, it will disconnect before sending any
+  checks or giving you any items. Make sure the ISO and room address are correct and that you're loading the correct
+  save file or starting a new one. Then press `Connect` again.
 * Ensure that you do not have any Dolphin cheats or codes enabled. Some cheats or codes can unexpectedly interfere with
   emulation and make troubleshooting errors difficult.
 * Ensure that `Enable Emulated Memory Size Override` in Dolphin (under `Options` > `Configuration` > `Advanced`) is
