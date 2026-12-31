@@ -232,7 +232,9 @@ def run_gui(launch_components: list["Component"], args: Any) -> None:
 
             sub_matches = [
                 card for card in self.cards
-                if name.lower() in card.component.display_name.lower() and card.component.type != Type.HIDDEN
+                if (name.lower() in card.component.display_name.lower()
+                    or any([name.lower() in alt_name.lower() for alt_name in card.component.alternative_names])
+                    ) and card.component.type != Type.HIDDEN
             ]
             self.button_layout.layout.clear_widgets()
             for card in sub_matches:

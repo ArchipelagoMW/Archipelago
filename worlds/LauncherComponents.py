@@ -5,7 +5,7 @@ import weakref
 import sys
 import webbrowser
 from enum import Enum
-from typing import Optional, Callable, Iterable, Sequence
+from typing import Optional, Callable, Iterable, Sequence, List
 
 from Launcher import launch as launch_exe
 from Utils import local_path, open_filename, is_frozen, is_kivy_running, open_file, user_path, read_apignore, \
@@ -60,10 +60,14 @@ class Component:
     supports_uri: Optional[bool]
     """Bool to identify if a component supports being launched by launch links from WebHost"""
 
+    alternative_names : List[str]
+    """Used as alternative names for the search bar in the launcher"""
+
     def __init__(self, display_name: str, script_name: Optional[str] = None, frozen_name: Optional[str] = None,
                  cli: bool = False, icon: str = 'icon', component_type: Optional[Type] = None,
                  func: Optional[Callable] = None, file_identifier: Optional[Callable[[str], bool]] = None,
-                 game_name: Optional[str] = None, supports_uri: Optional[bool] = False, description: str = "") -> None:
+                 game_name: Optional[str] = None, supports_uri: Optional[bool] = False, description: str = "",
+                 alternative_names : Optional[List[str]] = None) -> None:
         self.display_name = display_name
         self.description = description
         self.script_name = script_name
@@ -78,6 +82,7 @@ class Component:
         self.file_identifier = file_identifier
         self.game_name = game_name
         self.supports_uri = supports_uri
+        self.alternative_names = alternative_names if alternative_names is not None else []
 
     def handles_file(self, path: str):
         return self.file_identifier(path) if self.file_identifier else False
