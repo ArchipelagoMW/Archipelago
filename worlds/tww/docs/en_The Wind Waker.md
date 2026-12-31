@@ -120,6 +120,7 @@ This randomizer would not be possible without the help from:
 - Mysteryem: (tracker support, additional programming)
 - Necrofitz: (additional documentation)
 - Ouro: (tracker support)
+- StillAlexander: (logic difficulty document)
 - tal (matzahTalSoup): (dungeon secrets guide)
 - Tubamann: (additional programming)
 

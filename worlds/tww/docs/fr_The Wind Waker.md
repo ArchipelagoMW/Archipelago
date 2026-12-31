@@ -135,6 +135,7 @@ Ce randomiseur ne pouvait pas être possible sans l'aide de :
 - Mysteryem: (Support du tracker, programmation additionnelle)
 - Necrofitz: (documentation additionelle)
 - Ouro: (Support du tracker)
+- StillAlexander: (document sur les difficultés de logique)
 - tal (matzahTalSoup): (guide pour les dungeon secrets)
 - Tubamann: (programmation additionnelle)
 
