@@ -61,7 +61,7 @@ class Component:
     """Bool to identify if a component supports being launched by launch links from WebHost"""
 
     alternative_names : List[str]
-    """Used as alternative names for the searchbar in the launcher"""
+    """Used as alternative names for the search bar in the launcher"""
 
     def __init__(self, display_name: str, script_name: Optional[str] = None, frozen_name: Optional[str] = None,
                  cli: bool = False, icon: str = 'icon', component_type: Optional[Type] = None,
