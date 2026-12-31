@@ -457,6 +457,8 @@ def render_generic_multiworld_tracker(tracker_data: TrackerData, enabled_tracker
         player_names_with_alias=tracker_data.get_room_long_player_names(),
         completed_worlds=tracker_data.get_team_completed_worlds_count(),
         games=tracker_data.get_room_games(),
+        # Only use the term "Checks" when it's appropriate
+        checks_col="Chex" if all("Chex" in game for game in tracker_data.get_room_games().values()) else "Checks",
         states=tracker_data.get_room_client_statuses(),
         hints=tracker_data.get_team_hints(),
         activity_timers=tracker_data.get_room_last_activity(),
