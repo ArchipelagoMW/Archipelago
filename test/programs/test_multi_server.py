@@ -9,7 +9,7 @@ from MultiServer import (
 
 class TestResolvePlayerName(unittest.TestCase):
     def test_resolve(self) -> None:
-        p = ServerCommandProcessor(Context("", 0, "", "", 0, 0, False))
+        p = ServerCommandProcessor(Context("", 0, "", "", 0, 0, 0, False))
         p.ctx.player_names = {
             (1, 1): "AAA",
             (1, 2): "aBc",
@@ -47,7 +47,7 @@ class TestResolvePlayerName(unittest.TestCase):
 
 class TestSayLength(unittest.IsolatedAsyncioTestCase):
     async def say(self, text: str) -> tuple[AsyncMock, MagicMock]:
-        ctx = Context("", 0, "", "", 0, 0, False)
+        ctx = Context("", 0, "", "", 0, 0, 0, False)
         ctx.send_msgs = send_msgs = AsyncMock()
         client = Client(MagicMock(), ctx)
         client.auth = True

@@ -485,6 +485,9 @@ class MultiWorld():
                 location.item and location.item.name in items and location.item.player == player]
 
     def create_item(self, item_name: str, player: int) -> Item:
+        from worlds.generic import GenericWorld
+        if item_name not in self.worlds[player].item_names and item_name in GenericWorld.item_names:
+            return Item(item_name, ItemClassification.filler, GenericWorld.item_name_to_id[item_name], player)
         return self.worlds[player].create_item(item_name)
 
     def push_precollected(self, item: Item):

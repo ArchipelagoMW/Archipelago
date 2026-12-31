@@ -99,6 +99,8 @@ filler_item_names = [iname.red_jewel_s, iname.red_jewel_l, iname.five_hundred_go
 
 
 def get_item_info(item: str, info: str) -> Union[str, int, None]:
+    if item not in item_info:
+        return None
     return item_info[item].get(info, None)
 
 
