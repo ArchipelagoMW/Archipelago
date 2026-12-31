@@ -506,6 +506,7 @@ class CommonContext:
                 logger.info("Cancelled auto-reconnect.")
         if self.server and not self.server.socket.closed:
             await self.server.socket.close()
+        self.release_input_requests()
         if self.server_task is not None:
             await self.server_task
         if self.ui:
@@ -564,7 +565,16 @@ class CommonContext:
             await self.send_msgs([{"cmd": 'LocationChecks', "locations": tuple(locations)}])
         return locations
 
-    async def console_input(self) -> str:
+    def release_input_requests(self) -> None:
+        """Release pending console_input waits (slot name, password) by answering them with None."""
+        while self.input_requests > 0:
+            self.input_queue.put_nowait(None)
+            self.input_requests -= 1
+
+    async def console_input(self) -> typing.Optional[str]:
+        if self.server is None or self.server.socket.closed:
+            # connection was closed (e.g. disconnected while a prompt was pending), nobody to authenticate with
+            return None
         if self.ui:
             self.ui.focus_textinput()
         self.input_requests += 1
@@ -653,9 +663,7 @@ class CommonContext:
         if self.server_task:
             await self.server_task
 
-        while self.input_requests > 0:
-            self.input_queue.put_nowait(None)
-            self.input_requests -= 1
+        self.release_input_requests()
         self.keep_alive_task.cancel()
         if self.ui_task:
             await self.ui_task
