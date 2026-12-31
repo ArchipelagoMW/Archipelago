@@ -1,9 +1,10 @@
 import unittest
 
 from BaseClasses import PlandoOptions
-from worlds import AutoWorldRegister
+from worlds import AutoWorldRegister, load_world_sources
 from Options import OptionCounter, NamedRange, NumericOption, OptionList, OptionSet, Visibility
 
+load_world_sources()
 
 class TestOptionPresets(unittest.TestCase):
     world_relevant = True
