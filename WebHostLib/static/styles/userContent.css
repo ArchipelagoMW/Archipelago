@@ -22,6 +22,7 @@
     margin-left: auto;
     margin-right: auto;
     text-align: left;
+    border: solid 1px var(--line);
 }
 
 #user-content table th, #user-content table td{

@@ -1,54 +1,15 @@
-import re
 from urllib.parse import urlparse
+import re
 
-import requests
 from flask import current_app, jsonify, request
 from pony.orm import db_session, select
 
-from .. import cache
 from . import api_endpoints
-from ..steam_games import SteamGame  # note: this is your Postgres db, not WebHostLib/models.py's
-
-STEAM_API_BASE = "https://api.steampowered.com"
-STEAM_STORE_BASE = "https://store.steampowered.com"
-STEAM_COUNTRY_CODE = "gb"
-
-# How long a game's price/discount info is cached for, in seconds.
-# This is *pricing only* - ownership is always checked live, never cached.
-PRICE_CACHE_SECONDS = 1800
-# Much shorter than the success TTL - a failure (e.g. rate limit)
-# should get retried again soon, not treated as settled for 30 min.
-PRICE_FAILURE_CACHE_SECONDS = 60
-
-
-class SteamLookupError(Exception):
-    """Raised for any Steam-side failure we want to surface to the user."""
-
-
-def steam_request(url, params=None):
-    try:
-        response = requests.get(
-            url,
-            params=params,
-            timeout=20,
-            headers={"User-Agent": "Archipelago-SupportedGames/1.0"},
-        )
-        response.raise_for_status()
-        return response.json()
-    except requests.RequestException as e:
-        raise SteamLookupError(f"Steam request failed: {e}")
-    except ValueError:
-        raise SteamLookupError("Steam returned an invalid JSON response.")
+from ..steam_games import SteamGame, SteamPriceCache  # note: this is your Postgres db, not WebHostLib/models.py's
+from ..steam_client import STEAM_API_BASE, STEAM_STORE_BASE, SteamLookupError, steam_request
 
 
 def resolve_user_id(user_id, api_key):
-    """
-    Accept:
-    76561197960287930
-    gaben
-    https://steamcommunity.com/id/gaben
-    https://steamcommunity.com/profiles/76561197960287930
-    """
 
     user_id = str(user_id).strip()
 
@@ -82,12 +43,6 @@ def resolve_user_id(user_id, api_key):
 
 
 def get_owned_app_ids(steam_id, wanted_appids, api_key):
-    """
-    Live, uncached ownership check - fetches the account's full
-    owned-games list and filters locally against wanted_appids.
-    (appids_filter on Steam's side is unreliable for free-to-play
-    titles, so we deliberately don't rely on it.)
-    """
 
     data = steam_request(
         f"{STEAM_API_BASE}/IPlayerService/GetOwnedGames/v1/",
@@ -106,68 +61,24 @@ def get_owned_app_ids(steam_id, wanted_appids, api_key):
     return owned_ids & set(wanted_appids)
 
 
-def _fetch_app_price_info(appid):
-    """Uncached Steam Store lookup for a single AppID. Callers should
-    go through get_app_price_info() instead, which adds caching."""
+@db_session
+def get_app_price_info(appid):
 
-    data = steam_request(
-        f"{STEAM_STORE_BASE}/api/appdetails",
-        params={"appids": appid, "cc": STEAM_COUNTRY_CODE, "l": "english"},
-    )
+    row = SteamPriceCache.get(steam_appid=appid)
+    if row is None:
+        return {"is_free": False, "price_overview": None, "pending": True}
 
-    app_data = data.get(str(appid))
-    if not app_data or not app_data.get("success"):
-        return {"is_free": False, "price_overview": None}
-
-    details = app_data.get("data", {})
     return {
-        "is_free": bool(details.get("is_free")),
-        "price_overview": details.get("price_overview"),
+        "is_free": row.is_free,
+        "price_overview": row.price_overview,
+        "fetch_failed": row.fetch_failed,
     }
 
 
-def get_app_price_info(appid):
-    """Cached wrapper - pricing is identical for every visitor, so
-    there's no reason to hit Steam's Store API on every single request.
-
-    On failure (e.g. Steam's Store API rate-limiting us), caches a
-    short-lived "unavailable" result instead of nothing - without
-    this, a burst of concurrent requests during a rate-limit window
-    would all immediately retry the same call and get rate-limited
-    again, rather than backing off for a bit.
-    """
-
-    cache_key = f"steam_price_info_{appid}"
-    cached = cache.get(cache_key)
-    if cached is not None:
-        return cached
-
-    try:
-        info = _fetch_app_price_info(appid)
-    except SteamLookupError:
-        info = {"is_free": False, "price_overview": None, "fetch_failed": True}
-        cache.set(cache_key, info, timeout=PRICE_FAILURE_CACHE_SECONDS)
-        return info
-
-    cache.set(cache_key, info, timeout=PRICE_CACHE_SECONDS)
-    return info
-
-
 def format_price_and_sort_value(price_info):
-    """
-    Returns (display_price, sort_price) e.g.
-    ("£19.99", 19.99)
-    ("£19.99 — SALE! (-50%)", 19.99)
-    ("£0.00", 0.0)
-    ("Price unavailable", None)
 
-    sort_price is None (not float("inf")) whenever a price can't be
-    determined - Python's json module will happily emit the literal
-    token `Infinity`, which is NOT valid JSON and makes the browser's
-    strict JSON parser throw. The frontend already treats a non-number
-    sortPrice as "sort last", so None round-trips correctly as JSON
-    null and gets the same end result safely.
-    """
+    if price_info.get("pending"):
+        return "Price pending (checking shortly)", None
 
     if price_info.get("fetch_failed"):
         return "Price unavailable (Steam is rate-limiting us, try again shortly)", None
@@ -192,7 +103,7 @@ def format_price_and_sort_value(price_info):
 
     discount = price.get("discount_percent", 0)
     if discount and discount > 0:
-        display += f" - SALE! (-{discount}%)"
+        display += f" (SALE! -{discount}%)"
 
     return display, pounds
 
@@ -203,8 +114,6 @@ def steam_store_url(appid):
 
 @db_session
 def get_game_records():
-    """Returns {game_name: {"platform": ..., "steam_appid": ...}} for
-    every mapped AP world (Steam, native, emulator, or other)."""
     return {
         row.game_name: {"platform": row.platform, "steam_appid": row.steam_appid}
         for row in select(g for g in SteamGame)

@@ -1,0 +1,22 @@
+{# Replaces islandFooter.html - no Archipelago branding, no island art. #}
+{% block footer %}
+    <footer id="arcade-footer">
+        <div id="footer-marquee">
+            <span id="footer-logo">Gregipelago</span>
+            <span id="footer-tag">&#183; self-hosted Archipelago build</span>
+        </div>
+        <div id="footer-links">
+            <a href="/sitemap">Site Map</a>
+            <a href="https://github.com/ArchipelagoMW/Archipelago">Source Code</a>
+            <a href="https://github.com/ArchipelagoMW/Archipelago/graphs/contributors">Contributors</a>
+            <a href="https://github.com/ArchipelagoMW/Archipelago/issues">Bug Report</a>
+        </div>
+        <div id="footer-legal">
+            Built on the open-source Archipelago project. Not affiliated with, or endorsed by, Archipelago. The above github links are links to the main archipelago respository
+        </div>
+    </footer>
+{% endblock %}
+
+{% block head %}
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/arcadeFooter.css") }}" />
+{% endblock %}

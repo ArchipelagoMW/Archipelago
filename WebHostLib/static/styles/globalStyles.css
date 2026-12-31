@@ -42,15 +42,6 @@
     src: url("../../static/static/fonts/PressStart2P-Regular.ttf");
 }
 
-/* ============================================================
-   ARCADE THEME TOKENS
-   One place to change the whole site's palette and type.
-   ------------------------------------------------------------
-   PressStart2P-Regular  headings, buttons        (pixel)
-   Audiowide-Regular     labels, nav, small caps  (arcade sans)
-   LexendDeca-*          body copy                (readable)
-   ============================================================ */
-
 :root{
     --ink:          #07090c;  /* page ground        */
     --ink-2:        #0d1117;  /* header / inset     */
@@ -71,8 +62,8 @@
 
     --font-display: PressStart2P-Regular, monospace;
     --font-label:   Audiowide-Regular, monospace;
-    --font-body:    LexendDeca-Light, sans-serif;
-    --font-body-md: LexendDeca-Regular, sans-serif;
+    --font-body:    VT323-Regular, monospace;
+    --font-body-md: VT323-Regular, monospace;
 }
 
 html{
@@ -83,10 +74,11 @@ html{
 }
 
 body{
-    margin: 0;
+    margin: 30px;
+    /* padding-top: 10px; */
     display: flex;
     flex-direction: column;
-    min-height: calc(100vh - 110px);
+    /* min-height: calc(100vh - 110px); */
     background-color: var(--ink);
     color: var(--text);
 }
@@ -98,7 +90,7 @@ main {
 a{
     color: var(--cyan);
     text-decoration: none;
-    font-family: var(--font-body-md);
+    /*font-family: var(--font-body-md);*/
 }
 
 a:hover{

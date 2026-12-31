@@ -52,9 +52,9 @@ from BaseClasses import ItemClassification
 import os
 import yaml
 
-configpath = os.path.abspath("config.yaml")
-with open(configpath) as f:
-    _config = yaml.safe_load(f)
+#configpath = os.path.abspath("config.yaml")
+#with open(configpath) as f:
+#    _config = yaml.safe_load(f)
 
 
 min_client_version = Version(0, 5, 0)

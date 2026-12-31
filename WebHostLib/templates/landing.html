@@ -7,35 +7,28 @@
 {% endblock %}
 
 {% block body %}
-    {% include 'header/oceanIslandHeader.html' %}
+    {% include 'header/arcadeHeader.html' %}
     <div id="landing-wrapper">
+        <div id="landing-scanlines" aria-hidden="true"></div>
+
         <div id="landing-header">
-            <img id="landing-logo" src="static/static/branding/landing-logo.png" alt="Archipelago Logo" />
+            <h1 id="landing-logo">Gregipelago</h1>
             <h4>multiworld multi-game randomizer</h4>
+            <p id="press-start">&gt; press start</p>
         </div>
+
         <div id="landing-links">
-            <a href="/games" id="far-left-button">Supported<br />Games</a>
-            <a href="/tutorial" id="mid-left-button">Setup Guides</a>
-            <a href="/start-playing" id="mid-button">Start<br />Playing</a>
-            <a href="/faq/en/" id="mid-right-button">F.A.Q.</a>
-            <a href="https://discord.com/channels/1338891181752455201" id="far-right-button" target="_blank">Discord</a>
+            <a href="/start-playing" class="landing-button button-primary">Start<br />Playing</a>
+            <a href="/games" class="landing-button">Supported<br />Games</a>
+            <a href="/dev-games" class="landing-button">In-Dev<br />Games</a>
+            <a href="/tutorial" class="landing-button">Setup<br />Guides</a>
+            <a href="/faq/en/" class="landing-button">F.A.Q.</a>
+            <a href="https://discord.com/channels/1338891181752455201" class="landing-button button-accent" target="_blank">Join<br />Discord</a>
         </div>
-        <div id="landing-clouds">
-            <img id="cloud1" src="/static/static/backgrounds/clouds/cloud-0001.png"/>
-            <img id="cloud2" src="/static/static/backgrounds/clouds/cloud-0002.png"/>
-            <img id="cloud3" src="/static/static/backgrounds/clouds/cloud-0003.png"/>
-        </div>
-        <div id="landing-decorations">
-            <img id="landing-deco-1" class="landing-deco deco-island" src="/static/static/decorations/island-b.png" />
-            <img id="landing-deco-2" class="landing-deco deco-island" src="/static/static/decorations/island-c.png" />
-            <img id="landing-deco-3" class="landing-deco deco-rock" src="/static/static/decorations/rock-in-water.png" />
-            <img id="landing-deco-4" class="landing-deco deco-rock" src="/static/static/decorations/rock-in-water.png" />
-            <img id="landing-deco-5" class="landing-deco deco-rock" src="/static/static/decorations/rock-in-water.png" />
-            <img id="landing-deco-6" class="landing-deco deco-rock" src="/static/static/decorations/rock-in-water.png" />
-        </div>
-        <div id="landing" class="grass-island">
+
+        <div id="landing">
             <div id="landing-body">
-                <p id="first-line">Welcome to <s>Arch</s>Gregipelago!</p>
+                <p id="first-line">Welcome to <s>Arch</s>Gregipelago</p>
                 <p>
                     This is a cross-game modification system which randomizes different games, then uses the result to
                     build a single unified multi-player game. Items from one game may be present in another, and
@@ -49,13 +42,18 @@
                     <a href="https://github.com/ArchipelagoMW/Archipelago">source code</a> which has turned
                     our crazy idea into a reality.
                 </p>
-                <p>
-                    <a href="{{ url_for("stats") }}">{{ seeds }}</a>
-                    games were generated and
-                    <a href="{{ url_for("stats") }}">{{ rooms }}</a>
-                    were hosted in the last 7 days.
-                </p>
             </div>
+            <!--<div id="landing-stats">
+                <div class="stat">
+                    <span class="stat-label">seeds rolled</span>
+                    <a class="stat-value" href="{{ url_for("stats") }}">{{ seeds }}</a>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">rooms hosted</span>
+                    <a class="stat-value" href="{{ url_for("stats") }}">{{ rooms }}</a>
+                </div>
+                <p class="stat-note">last 7 days</p>
+            </div>-->
         </div>
     </div>
 {% endblock %}

@@ -1,0 +1,83 @@
+/* Gregipelago — arcade footer. Height is ~110px to match the
+   `min-height: calc(100vh - 110px)` on body in globalStyles.css. */
+
+#arcade-footer{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 24px 22px;
+    background-color: var(--ink-2, #0d1117);
+    border: 2px solid var(--line, #293a4d);
+    border-top: none;
+    text-align: center;
+}
+
+/* the cyan hairline reads as the light strip under a cabinet marquee */
+#arcade-footer::before{
+    content: "";
+    display: block;
+    width: 100%;
+    max-width: 1080px;
+    height: 2px;
+    margin-bottom: 4px;
+    background: linear-gradient(to right,
+        transparent 0%,
+        var(--cyan, #3ef2d8) 22%,
+        var(--magenta, #ff3ea5) 78%,
+        transparent 100%);
+    opacity: .55;
+}
+
+#footer-marquee{
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+}
+
+#footer-logo{
+    font-family: var(--font-display, PressStart2P-Regular, monospace);
+    font-size: 0.72rem;
+    color: var(--cyan, #3ef2d8);
+}
+
+#footer-tag{
+    font-family: var(--font-label, Audiowide-Regular, monospace);
+    font-size: 0.68rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text-dim, #8098ab);
+}
+
+#footer-links{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 22px;
+}
+
+#footer-links a{
+    font-family: var(--font-label, Audiowide-Regular, monospace);
+    font-size: 0.66rem;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-dim, #8098ab);
+}
+
+#footer-links a:hover{
+    color: #ffffff;
+}
+
+#footer-legal{
+    font-family: var(--font-body, LexendDeca-Light, sans-serif);
+    font-size: 0.68rem;
+    line-height: 1.55;
+    max-width: 620px;
+    color: var(--text-dim, #8098ab);
+}
+
+@media (max-width: 680px){
+    #footer-links{ gap: 14px; }
+}

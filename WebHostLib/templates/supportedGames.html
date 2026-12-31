@@ -28,7 +28,7 @@
 {% endblock %}
 
 {% block body %}
-    {% include 'header/oceanHeader.html' %}
+    {% include 'header/arcadeHeader.html' %}
     <div id="games" class="markdown"
          data-icon-steam="{{ url_for('static', filename='assets/images/game-icons/steam.png') }}"
          data-icon-steam-green="{{ url_for('static', filename='assets/images/game-icons/steam-green.png') }}"
@@ -64,10 +64,6 @@
                 <button id="collapse-all">Collapse All</button>
             </div>
         </div>
-        <!--<details data-game="Playable Worlds" open="">
-            <summary class="h2">Playable Worlds</summary>
-            <iframe src="https://docs.google.com/spreadsheets/d/1iuzDTOAvdoNe8Ne8i461qGNucg5OuEoF-Ikqs8aUQZw/preview?gid=58422002#gid=58422002" height="800px" width="100%"></iframe>
-        </details>-->
         {% for game_name in worlds | title_sorted %}
         {% set world = worlds[game_name] %}
         {% set platform = game_platforms.get(game_name) %}

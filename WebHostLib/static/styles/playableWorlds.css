@@ -4,8 +4,8 @@
 
 /* 18+ rating badge - sits after the category icon, before the title */
 #games .rating-badge{
-    width: 22px;
-    height: 22px;
+    width: 25px;
+    height: 25px;
     vertical-align: middle;
     margin-right: 8px;
     border-radius: 4px;
@@ -61,6 +61,7 @@
 }
 
 #games .stability-pill{
+    font-family: VT323-Regular, monospace;
     border-radius: 20px;
     padding: 1px 12px;
     font-size: 26px;

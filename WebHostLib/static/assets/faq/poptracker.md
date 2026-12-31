@@ -2,6 +2,12 @@
 
 #### Guide written by STQ, updated for Gregipelago by Gregorovich
 
+## Web-Based Tracker
+
+You can now access Poptracker anywhere using our very own [web-based implementation](https://tracker.gregipelago.com/)!
+
+If you'd like a new pack installing, or a current pack updating, please contact Gregory
+
 ## Installing Poptracker & Packs
 
 Download Poptracker zip from the github ['latest releases'](https://github.com/black-sliver/PopTracker/releases/latest) page. You will likely need the win64 version, but choose the version from the "Assets" list suitable for your operating system.

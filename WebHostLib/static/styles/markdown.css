@@ -8,7 +8,7 @@
     background-color: rgba(0, 0, 0, 0.15);
     border-radius: 8px;
     padding: 25px 30px 30px;
-    font-family: LexendDeca-Light, sans-serif;
+    font-family: VT323-Regular, monospace;
     font-size: 19px;
 }
 
@@ -26,16 +26,16 @@
 .markdown h1, .markdown details summary.h1{
     font-size: 52px;
     font-weight: normal;
-    font-family: LondrinaSolid-Regular, sans-serif;
+    font-family: PressStart2P-Regular, monospace;
     text-transform: uppercase;
     width: 100%;
     text-shadow: 1px 1px 4px #000000;
 }
 
 .markdown h2, .markdown details summary.h2{
-    font-size: 38px;
+    font-size: 32px;
     font-weight: normal;
-    font-family: LondrinaSolid-Light, sans-serif;
+    font-family: PressStart2P-Regular, monospace;
     width: 100%;
     margin-top: 20px;
     margin-bottom: 0.5rem;
@@ -45,7 +45,7 @@
 
 .markdown h3, .markdown details summary.h3{
     font-size: 26px;
-    font-family: LexendDeca-Regular, sans-serif;
+    font-family: Audiowide-Regular, monospace;
     text-transform: none;
     text-align: left;
     width: 100%;
@@ -53,10 +53,10 @@
 }
 
 .markdown h4, .markdown details summary.h4{
-    font-family: LexendDeca-Regular, sans-serif;
+    font-family: Audiowide-Regular, monospace;
     text-transform: none;
-    font-size: 24px;
-    margin-bottom: 24px;
+    font-size: 20px;
+    margin-bottom: 20px;
 }
 
 .markdown h5, .markdown details summary.h5{
@@ -116,13 +116,13 @@
 .markdown table th{
     text-align: left;
     padding: 10px;
-    border: 1px solid white;
+    border: 1px solid var(--line);
     font-size: 20px;
-    font-family: LexendDeca-Regular, sans-serif;
+    font-family: Audiowide-Regular, monospace;
 }
 
 .markdown table td{
-    border: 1px solid white;
+    border: 1px solid var(--line);
     text-align: left;
     padding: 10px;
 }

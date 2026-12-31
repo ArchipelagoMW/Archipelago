@@ -90,11 +90,11 @@ html {
   border: 1px solid #ffffff;
 }
 #player-options select {
-  border: 1px solid #000000;
+  border: 1px solid var(--line);
   padding: 3px;
   border-radius: 3px;
   min-width: 150px;
-  background-color: #ffffff;
+  background-color: var(--ink-2);
   text-overflow: ellipsis;
 }
 #player-options .game-options {

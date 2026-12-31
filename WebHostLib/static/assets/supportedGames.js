@@ -53,13 +53,6 @@ function titleSortKey(title) {
   return TITLE_SORT_IGNORE_WORDS.has(firstWord) ? rest.toLowerCase() : title.toLowerCase();
 }
 
-// ============================================================
-// COOKIE HELPERS
-// ============================================================
-// The userID/vanity name is public information (it's literally
-// visible on the person's own Steam profile URL), so this is
-// stored in plain text on purpose - no need to obscure it.
-
 function setCookie(name, value, days) {
   const maxAge = days * 24 * 60 * 60;
   document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAge}; path=/; SameSite=Lax`;
@@ -74,12 +67,6 @@ function deleteCookie(name) {
   document.cookie = `${name}=; max-age=0; path=/; SameSite=Lax`;
 }
 
-// ============================================================
-// STATE
-// ============================================================
-
-// Captured once on load. Used for iterating every game's <details>
-// element when applying/resetting ownership data.
 let originalOrder = [];
 
 window.addEventListener('load', () => {

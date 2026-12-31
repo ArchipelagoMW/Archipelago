@@ -288,7 +288,7 @@ Do not use it because you want sympathy.
 
 And absolutely do not use it while actively progressing.
 
-Nothing — and I mean nothing — drains the soul faster than hearing:
+Nothing - and I mean nothing - drains the soul faster than hearing:
 
 > "I’m BK."
 

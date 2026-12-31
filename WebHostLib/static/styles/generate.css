@@ -3,6 +3,8 @@
     flex-direction: row;
     justify-content: center;
     flex-wrap: wrap;
+    border: solid 2px var(--line);
+    border-bottom: none;
 }
 
 #generate-game{

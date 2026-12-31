@@ -1,0 +1,305 @@
+/* Gregipelago — arcade theme.
+   Drop-in replacement for themes/ocean-island.css. Same job: page ground,
+   header ground, display type, and the content-panel treatment. Layout
+   still comes from themes/base.css; this file only re-skins.
+
+   Tokens come from globalStyles.css (--ink, --cyan, --font-display …). */
+
+html{
+    /* ocean.png tile -> CRT dot grid + phosphor bloom, no image request */
+    background-color: var(--ink);
+    background-image:
+        radial-gradient(circle at 50% 50%, rgba(62, 242, 216, .055) 0 1px, transparent 1.5px),
+        radial-gradient(130% 80% at 50% 0%, #101b2b 0%, var(--ink) 70%);
+    background-size: 4px 4px, 100% 100%;
+    background-repeat: repeat, no-repeat;
+    background-attachment: fixed;
+    font-family: var(--font-body);
+    font-size: 17px;
+    color: var(--text);
+    line-height: 1.65;
+}
+
+/* ---------- header ----------
+   IMPORTANT: baseHeader.html's head block renders AFTER arcadeHeader.html's,
+   so themes/base.css is loaded after this file and wins every specificity
+   tie. Every rule below is therefore prefixed with #base-header (or uses two
+   ids) to outrank base.css's `#base-header a` / `#base-header-popover-menu`.
+   Don't simplify these selectors. */
+
+#base-header{
+    background: var(--ink-2);
+    border-bottom: 2px solid var(--line);
+    box-shadow: inset 0 -4px 0 rgba(62, 242, 216, .18);
+    align-items: center;
+}
+
+/* The shipped header-logo.svg is Archipelago branding. Hide it and set the
+   wordmark in pixel type instead — no template edit needed. */
+#base-header #site-title img,
+#base-header #header-logo{
+    display: none;
+}
+
+#base-header #base-header-left{
+    align-items: center;
+}
+
+#base-header #site-title{
+    display: inline-flex;
+    align-items: center;
+    margin-right: 18px;
+}
+
+#base-header #site-title::after{
+    content: "Gregipelago";
+    font-family: var(--font-display);
+    font-size: 17px;
+    line-height: 1;
+    color: var(--cyan);
+    letter-spacing: .01em;
+}
+
+#base-header #site-title:hover::after{
+    color: #ffffff;
+}
+
+/* nav items and popover triggers */
+#base-header #base-header-right > a,
+#base-header #base-header-popover-text,
+#base-header #base-header-popover-text-2{
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-label);
+    font-size: 13px;
+    line-height: 1.2;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-right: 1.4rem;
+}
+
+#base-header #base-header-right > a:last-child{
+    margin-right: 0;
+}
+
+#base-header #base-header-right > a:hover,
+#base-header #base-header-popover-text:hover,
+#base-header #base-header-popover-text-2:hover{
+    color: #ffffff;
+}
+
+/* discord is the only coloured item in the bar */
+#base-header #base-header-right > a[href*="discord"],
+#base-header-mobile-menu a[href*="discord"]{
+    color: var(--magenta);
+}
+
+/* popover.png is a dark-on-light arrow — swap it for a CSS caret so it
+   reads on the dark bar without touching the template or the asset */
+#base-header #base-header-popover-icon{
+    display: none;
+}
+
+#base-header #base-header-popover-text::after,
+#base-header #base-header-popover-text-2::after{
+    content: "";
+    width: 0;
+    height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid currentColor;
+    opacity: .8;
+}
+
+/* ---------- dropdowns ---------- */
+
+#base-header #base-header-popover-menu,
+#base-header #base-header-popover-menu-2,
+#base-header #base-header-mobile-menu{
+    background-color: var(--panel);
+    border: 2px solid var(--line);
+    border-top: 3px solid var(--cyan);
+    border-radius: 0;
+    /* filter: drop-shadow(0 8px 0 rgba(0, 0, 0, .45)); */
+    margin-top: 2.6rem;
+}
+
+#base-header #base-header-popover-menu a,
+#base-header #base-header-popover-menu-2 a,
+#base-header #base-header-mobile-menu a{
+    font-family: var(--font-label);
+    font-size: 0.78rem;
+    line-height: 1.4;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    text-align: left;
+    margin-right: 0;
+    padding: 11px 16px;
+    border-top: 1px solid rgba(41, 58, 77, .7);
+    white-space: nowrap;
+}
+
+#base-header #base-header-popover-menu a:hover,
+#base-header #base-header-popover-menu-2 a:hover,
+#base-header #base-header-mobile-menu a:hover{
+    color: #ffffff;
+    background-color: #1a2634;
+}
+
+#base-header #base-header-popover-menu :first-child,
+#base-header #base-header-popover-menu-2 :first-child,
+#base-header #base-header-mobile-menu :first-child{
+    border-top: none;
+}
+
+@media all and (max-width: 960px){
+    #base-header #base-header-mobile-menu{
+        border-top-left-radius: 0;
+        /* filter: drop-shadow(0 8px 0 rgba(0, 0, 0, .45)); */
+        margin-top: 0;
+    }
+
+    #base-header #base-header-mobile-menu a{
+        font-size: 0.8rem;
+        padding: 12px 16px;
+    }
+}
+
+/* base.css doubles the logo and header height on small devices */
+@media only screen and (max-device-width: 768px){
+    #base-header #site-title::after{
+        font-size: 30px;
+        margin-top: 26px;
+        margin-left: 18px;
+    }
+
+    #base-header #base-header-mobile-menu a{
+        font-size: 1.4rem;
+        padding: 1rem 1.5rem;
+    }
+}
+
+/* ---------- display type ---------- */
+
+div header{
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    line-height: 1.4;
+    margin: 26px 0 18px;
+    text-transform: none; /* Press Start 2P is already single-case */
+    color: var(--amber);
+}
+
+h1{
+    font-family: var(--font-display);
+    font-size: 1.85rem;
+    line-height: 1.3;
+    text-transform: none;
+    color: #ffffff;
+    margin-top: 10px;
+    margin-bottom: 28px;
+}
+
+/* ---------- content panel ----------
+   Replaces .grass-island. The class name is kept so every existing
+   template (games, tutorial, faq, rooms) themes without an edit. */
+
+.grass-island,
+.arcade-panel{
+    background: var(--panel);
+    background-image: none;
+    border: 2px solid var(--line);
+    border-top: 4px solid var(--cyan);
+    border-radius: 0;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 10px 30px rgba(0, 0, 0, .35);
+
+    min-width: 280px;
+    min-height: 0;
+
+    /* ocean-island padded 100px/120px to clear the cliff art; there is no
+       art to clear now, so the panel gets normal interior spacing */
+    padding: 30px 34px 34px;
+    margin: 24px auto;
+    max-width: 1080px;
+    box-sizing: border-box;
+}
+
+/* second surface, for a panel sitting inside a panel */
+.arcade-panel-inset{
+    background: var(--ink-2);
+    border: 2px solid var(--line);
+    padding: 18px 20px;
+}
+
+/* ---------- code ---------- */
+
+pre{
+    margin-top: 0;
+    padding: 14px 16px;
+    background-color: var(--ink-2);
+    border: 2px solid var(--line);
+    border-left: 3px solid var(--magenta);
+    border-radius: 0;
+    color: #dbe8f2;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    overflow-x: auto;
+}
+
+code{
+    background-color: rgba(62, 242, 216, .1);
+    border: 1px solid rgba(62, 242, 216, .3);
+    border-radius: 0;
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+    color: var(--cyan);
+    font-size: 0.86em;
+}
+
+/* .grassy kept as an alias — used for block YAML samples */
+code.grassy,
+code.arcade-block{
+    background-color: var(--ink-2);
+    border: 2px solid var(--line);
+    border-left: 3px solid var(--amber);
+    color: #dbe8f2;
+    white-space: preserve;
+    text-align: left;
+    display: block;
+    padding: 14px 16px;
+    font-size: 0.8rem;
+    line-height: 1.6;
+    overflow-x: auto;
+}
+
+/* ---------- tables (games list, rooms, stats) ---------- */
+
+table{
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th{
+    font-family: var(--font-label);
+    font-size: 0.64rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 10px 12px;
+    color: var(--text-dim);
+    background: var(--ink-2);
+    border-bottom: 2px solid var(--line);
+}
+
+td{
+    padding: 10px 12px;
+    font-size: 0.86rem;
+    border-bottom: 1px solid rgba(41, 58, 77, .55);
+}
+
+tbody tr:hover td{
+    background: rgba(62, 242, 216, .05);
+}

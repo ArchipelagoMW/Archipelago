@@ -103,7 +103,7 @@ html{
     border-left: 2px solid #d0ebe6;
     border-bottom: 2px solid #d0ebe6;
     border-right: 1px solid #d0ebe6;
-    filter: drop-shadow(-6px 6px 2px #2e3e83);
+    /* filter: drop-shadow(-6px 6px 2px #2e3e83); */
 }
 
 #base-header-popover-menu a{
@@ -127,7 +127,7 @@ html{
     border-left: 2px solid #d0ebe6;
     border-bottom: 2px solid #d0ebe6;
     border-right: 1px solid #d0ebe6;
-    filter: drop-shadow(-6px 6px 2px #2e3e83);
+    /* filter: drop-shadow(-6px 6px 2px #2e3e83); */
 }
 
 #base-header-popover-menu-2 a{
@@ -171,7 +171,7 @@ html{
         width: unset;
         border-left: 2px solid #d0ebe6;
         border-bottom: 2px solid #d0ebe6;
-        filter: drop-shadow(-6px 6px 2px #2e3e83);
+        /* filter: drop-shadow(-6px 6px 2px #2e3e83); */
         border-top-left-radius: 10px;
     }
 

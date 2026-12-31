@@ -9,7 +9,7 @@
 }
 
 #games h1, #games details summary.h1{
-    font-size: 60px;
+    font-size: 50px;
     cursor: unset;
 }
 
@@ -42,10 +42,6 @@
 #games .page-controls button{
     margin-left: 0.5rem;
 }
-
-/* ============================================================
-   Steam ownership controls
-   ============================================================ */
 
 #games .steam-controls{
     display: flex;
@@ -155,6 +151,7 @@
 }
 
 #games .game-name-text{
+    font-family: var(--font-label);
     vertical-align: middle;
 }
 

@@ -6,7 +6,7 @@
     border-radius: 8px;
     padding: 1rem;
     color: #eeffeb;
-    font-family: LexendDeca-Light, sans-serif;
+    font-family: VT323-Regular, monospace;
     line-height: 24px;
 }
 
@@ -16,13 +16,14 @@
 
 #host-room a{
     color: #ffef00;
+    font-family: Audiowide-Regular, monospace;
 }
 
 #host-room input[type=text]{
     border: 1px solid #000000;
     padding: 3px;
     border-radius: 3px;
-    width: 50%;
+    width: 60%;
     margin-top: 25px;
     margin-bottom: 6px;
 }
@@ -39,7 +40,7 @@
     padding: 10px;
     border: 1px solid white;
     font-size: 20px;
-    font-family: LexendDeca-Regular, sans-serif;
+    font-family: PressStart2P-Regular, monospace;
 }
 
 #host-room table td{
@@ -51,10 +52,10 @@
 #host-room #logger{
     margin-top: 0;
     padding: 0.5rem 0.25rem;
-    background-color: #b5e9a4;
-    border: 1px solid #2a6c2f;
+    background-color: var(--ink-2);
+    border: 1px solid var(--line);
     border-radius: 6px;
-    color: #000000;
+    color: var(--text);
     overflow-y: auto;
     max-height: 400px;
 }

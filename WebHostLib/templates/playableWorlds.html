@@ -1,7 +1,7 @@
 {% extends 'pageWrapper.html' %}
 
 {% block head %}
-    <title>Playable Worlds</title>
+    <title>In-Development Games</title>
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/markdown.css") }}" />
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/supportedGames.css") }}" />
     <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename="styles/playableWorlds.css") }}" />
@@ -36,7 +36,7 @@
 {% endblock %}
 
 {% block body %}
-    {% include 'header/oceanHeader.html' %}
+    {% include 'header/arcadeHeader.html' %}
     <div id="games" class="markdown"
          data-icon-steam="{{ url_for('static', filename='assets/images/game-icons/steam.png') }}"
          data-icon-steam-green="{{ url_for('static', filename='assets/images/game-icons/steam-green.png') }}"
