@@ -233,7 +233,7 @@ def generate_itempool(world: "ALTTPWorld"):
 
     if world.options.item_pool.current_key not in difficulties:
         raise NotImplementedError(f"Diffulty {world.options.item_pool}")
-    if world.options.goal not in ('ganon', 'pedestal', 'bosses', 'triforce_hunt', 'local_triforce_hunt',
+    if world.options.goal not in ('ganon', 'pedestal', 'dungeons', 'triforce_hunt', 'local_triforce_hunt',
                                   'ganon_triforce_hunt', 'local_ganon_triforce_hunt', 'crystals',
                                   'ganon_pedestal'):
         raise NotImplementedError(f"Goal {world.options.goal} for player {player}")
@@ -705,6 +705,7 @@ def get_pool_core(multiworld: MultiWorld, player: int):
             treasure_hunt_total = multiworld.worlds[player].options.triforce_pieces_available.value
 
         triforce_pieces = min(90, max(treasure_hunt_total, multiworld.worlds[player].options.triforce_pieces_required.value))
+        treasure_hunt_total = triforce_pieces
 
         pieces_in_core = min(extraitems, triforce_pieces)
         additional_pieces_to_place = triforce_pieces - pieces_in_core
