@@ -126,7 +126,9 @@ def generate_data_package_corpus() -> list[bytes]:
         warnings.simplefilter("ignore")
 
         from NetUtils import encode
-        from worlds import network_data_package
+        from worlds import network_data_package, load_world_sources
+
+        load_world_sources()
 
         return [encode(network_data_package).encode("utf-8")]
 

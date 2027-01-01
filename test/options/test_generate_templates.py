@@ -45,6 +45,9 @@ class TestGenerateYamlTemplates(unittest.TestCase):
             location_name_to_id = {}
             web = WebWorldWithColon()
 
+        # Shouldn't be picked up by other tests
+        del AutoWorldRegister.testable_worlds[WorldWithColon.game]
+
         AutoWorldRegister.world_types = {WorldWithColon.game: WorldWithColon}
         with TemporaryDirectory(f"archipelago_{__name__}") as temp_dir:
             generate_yaml_templates(temp_dir)

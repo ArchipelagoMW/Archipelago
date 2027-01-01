@@ -12,7 +12,9 @@ def run_load_worlds_benchmark():
 
     import BaseClasses, Launcher, Fill
 
-    from worlds import world_sources
+    from worlds import world_sources, load_world_sources
+
+    load_world_sources()
 
     init_logging("Benchmark Runner")
     logger = logging.getLogger("Benchmark")
