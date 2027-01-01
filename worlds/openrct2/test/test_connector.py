@@ -4,7 +4,7 @@ import inspect
 import asyncio
 from pathlib import Path
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     currentframe = Path(inspect.getfile(inspect.currentframe()))
     parentdir = currentframe.parent.parent
     sys.path.insert(0, str(parentdir))
@@ -17,7 +17,7 @@ class FakeCtx():
     received = asyncio.Event()
 
     async def send_msgs(self, data):
-        print('FakeCtx.send_msgs received:', data)
+        print("FakeCtx.send_msgs received:", data)
         self.last_received += data
         self.received.set()
 

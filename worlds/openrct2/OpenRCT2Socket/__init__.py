@@ -25,7 +25,7 @@ class OpenRCT2Socket:
         self.connected_to_game = asyncio.Event()
         self.initial_connection = True
         self.outbound_packet_queue = []
-        self.inbound_buffer = ''
+        self.inbound_buffer = ""
 
 
     async def main(self):
@@ -63,7 +63,7 @@ class OpenRCT2Socket:
         await asyncio.sleep(0.5)
         self.gamecons = self.gamecons[-10:]
         if not self.listener:
-            print('listening on port', self.gameport)
+            print("listening on port", self.gameport)
             reuse_port = None
             if sys.platform in ["linux", "linux2"]:
                 reuse_port = True
@@ -100,7 +100,7 @@ class OpenRCT2Socket:
             pass
         except Exception as e:
             self.listener.close()
-            logex('error connecting to game', e)
+            logex("error connecting to game", e)
             raise
 
     
@@ -115,7 +115,7 @@ class OpenRCT2Socket:
             try:
                 data = sock.recv(1000000)
                 if data:
-                    print('received', len(data), 'bytes:\n', data)
+                    print("received", len(data), "bytes:\n", data)
                     new_packets = self._parseReceivedData(data)
                     if new_packets:
                         packets.extend(new_packets)
@@ -125,7 +125,7 @@ class OpenRCT2Socket:
             except BlockingIOError as e:
                 pass
             except ConnectionAbortedError as e:
-                print('closing')
+                print("closing")
                 self.gamecons.remove(sock)
             except Exception as e:
                 logex("Error in recv", e)
