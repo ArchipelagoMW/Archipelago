@@ -92,7 +92,7 @@ class OpenRCT2Socket:
                     logex("Error in connect game: ", e)
         # These exceptions are expected and not fatal. As such, we catch them and move on without
         # crashing the program. 
-        except socket.timeout as e:
+        except TimeoutError as e:
             #print('error connecting to game', e)
             pass
         except BlockingIOError as e:
@@ -120,7 +120,7 @@ class OpenRCT2Socket:
                     if new_packets:
                         packets.extend(new_packets)
                         self.disconnectgame(sock)
-            except socket.timeout as e:
+            except TimeoutError as e:
                 pass
             except BlockingIOError as e:
                 pass
@@ -168,7 +168,7 @@ class OpenRCT2Socket:
                     sock.sendall(data)
                     print('sent', len(data), 'bytes to', sock.getsockname(), '->', sock.getpeername(),':\n', data)
                     data = None
-        except socket.timeout as e:
+        except TimeoutError as e:
             logex(e)
         except BlockingIOError as e:
             logex(e)
