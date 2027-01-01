@@ -146,9 +146,6 @@ class TWWContext(CommonContext):
         self.curr_stage_switches_bitfield: int
         self.curr_stage_pickups_bitfield: int
 
-        # Keep track of when the player received their first progressive magic meter.
-        self.received_magic_idx: int = -1
-
         # A dictionary that maps salvage locations to their sunken treasure bit.
         self.salvage_locations_map: dict[str, int] = {}
 
@@ -330,29 +327,21 @@ def _give_death(ctx: TWWContext) -> None:
         write_short(CURR_HEALTH_ADDR, 0)
 
 
-def _give_item(ctx: TWWContext, item_name: str) -> bool:
+def _give_item(ctx: TWWContext, item_id: int) -> bool:
     """
     Give an item to the player in-game.
 
     :param ctx: The Wind Waker client context.
-    :param item_name: Name of the item to give.
+    :param item_id: The in-game ID of the item to give.
     :return: Whether the item was successfully given.
     """
     if not check_ingame() or dolphin_memory_engine.read_byte(CURR_STAGE_ID_ADDR) == 0xFF:
         return False
 
-    item_id = ITEM_TABLE[item_name].item_id
-
     # Loop through the item array, placing the item in an empty slot.
     for idx in range(ctx.len_give_item_array):
         slot = dolphin_memory_engine.read_byte(GIVE_ITEM_ARRAY_ADDR + idx)
         if slot == 0xFF:
-            # Special case: Use a different item ID for the second progressive magic meter.
-            if item_name == "Progressive Magic Meter":
-                if ctx.received_magic_idx == -1:
-                    ctx.received_magic_idx = idx
-                elif idx > ctx.received_magic_idx:
-                    item_id = 0xB2
             dolphin_memory_engine.write_byte(GIVE_ITEM_ARRAY_ADDR + idx, item_id)
             return True
 
@@ -362,27 +351,28 @@ def _give_item(ctx: TWWContext, item_name: str) -> bool:
 
 async def give_items(ctx: TWWContext) -> None:
     """
-    Give the player all outstanding items they have yet to receive.
+    Give the player the outstanding items they have yet to receive, stopping early if an item can't be given right now.
 
     :param ctx: The Wind Waker client context.
     """
     if check_ingame() and dolphin_memory_engine.read_byte(CURR_STAGE_ID_ADDR) != 0xFF:
-        # Read the expected index of the player, which is the index of the next item they're expecting to receive.
-        # The expected index starts at 0 for a fresh save file.
-        expected_idx = read_short(EXPECTED_INDEX_ADDR)
-
-        # Check if there are new items.
         received_items = ctx.items_received
-        if len(received_items) <= expected_idx:
-            # There are no new items.
-            return
 
         # Loop through items to give.
-        # Give the player all items at an index greater than or equal to the expected index.
-        for idx, item in enumerate(received_items[expected_idx:], start=expected_idx):
-            # Attempt to give the item and increment the expected index.
-            while not _give_item(ctx, LOOKUP_ID_TO_NAME[item.item]):
-                await asyncio.sleep(0.01)
+        # Read the expected index before every item, since loading a save file or save state can change it at any time.
+        while (idx := read_short(EXPECTED_INDEX_ADDR)) < len(received_items):
+            item = received_items[idx]
+            item_name = LOOKUP_ID_TO_NAME[item.item]
+            item_id = ITEM_TABLE[item_name].item_id
+            assert item_id is not None
+
+            # Special case: Use a different item ID for every progressive magic meter after the first one received.
+            if item_name == "Progressive Magic Meter" and any(prev.item == item.item for prev in received_items[:idx]):
+                item_id = 0xB2
+
+            # If the item can't be given right now, stop.
+            if not _give_item(ctx, item_id):
+                return
 
             # Increment the expected index.
             write_short(EXPECTED_INDEX_ADDR, idx + 1)
