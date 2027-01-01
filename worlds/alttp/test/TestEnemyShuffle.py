@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace
 import random
 
@@ -22,8 +23,11 @@ from worlds.alttp.EnemyShuffle import (
     _get_requirements_for_usable_overworld_enemies,
     _get_randomizable_sprites_in_room,
     _apply_selected_boss_group_requirements,
+    _randomize_overworld_areas,
     _randomize_overworld_groups,
     _randomize_room_sprites,
+    _restore_standard_beginning_overworld_sprite_groups,
+    _restore_skipped_room_sprite_groups,
     _setup_required_overworld_groups,
     can_spawn_in_room,
     validate_enemy_shuffle_state,
@@ -538,6 +542,57 @@ class TestEnemyShuffleValidation(unittest.TestCase):
             [0x31],
         )
 
+    def test_preserved_full_room_sprites_constrain_group_selection(self) -> None:
+        room = DungeonEnemyRoom(
+            room_id=7,
+            room_header_address=0,
+            sprite_table_address=0,
+            graphics_block_id=1,
+            tag_1=0,
+            tag_2=0,
+            sort_sprites_value=0,
+            sprites=(
+                DungeonEnemySprite(address=0x1000, byte_0=0, byte_1=0, sprite_id=0x30, is_overlord=False, has_key=False),
+            ),
+            required_group_id=None,
+            required_subgroup_0=tuple(),
+            required_subgroup_1=tuple(),
+            required_subgroup_2=tuple(),
+            required_subgroup_3=tuple(),
+            is_shutter_room=False,
+            is_water_room=False,
+            do_not_randomize=False,
+            no_special_enemies_standard=False,
+            all_sprites=(
+                DungeonEnemySprite(address=0x1000, byte_0=0, byte_1=0, sprite_id=0x30, is_overlord=False, has_key=False),
+                DungeonEnemySprite(address=0x1003, byte_0=0, byte_1=0, sprite_id=0x31, is_overlord=False, has_key=False),
+            ),
+        )
+        state = self._build_state(
+            dungeon_rooms={7: room},
+            sprite_requirements=(
+                self._requirement(0x30, subgroup_0=(1,)),
+                self._requirement(0x31, subgroup_2=(2,)),
+            ),
+        )
+        state.sprite_groups[0x42] = DungeonSpriteGroup(
+            group_id=0x42,
+            dungeon_group_id=2,
+            subgroup_0=1,
+            subgroup_1=1,
+            subgroup_2=2,
+            subgroup_3=1,
+        )
+
+        self.assertEqual(
+            [group.group_id for group in get_possible_dungeon_sprite_groups(state, room)],
+            [0x42],
+        )
+        self.assertEqual(
+            [sprite.sprite_id for sprite in _get_randomizable_sprites_in_room(state, room)],
+            [0x30],
+        )
+
     def test_water_rooms_only_use_water_enemies(self) -> None:
         room = DungeonEnemyRoom(
             room_id=1,
@@ -723,6 +778,194 @@ class TestEnemyShuffleValidation(unittest.TestCase):
         self.assertEqual(group.subgroup_3, 61)
         self.assertTrue(group.preserve_subgroup_2)
         self.assertTrue(group.preserve_subgroup_3)
+
+    def test_skipped_standard_rooms_restore_original_graphics_group(self) -> None:
+        room = DungeonEnemyRoom(
+            room_id=80,
+            room_header_address=0,
+            sprite_table_address=0,
+            graphics_block_id=4,
+            tag_1=0,
+            tag_2=0,
+            sort_sprites_value=0,
+            sprites=(
+                DungeonEnemySprite(address=0x1000, byte_0=0, byte_1=0, sprite_id=0x42, is_overlord=False, has_key=False),
+            ),
+            required_group_id=None,
+            required_subgroup_0=tuple(),
+            required_subgroup_1=tuple(),
+            required_subgroup_2=tuple(),
+            required_subgroup_3=tuple(),
+            is_shutter_room=False,
+            is_water_room=False,
+            do_not_randomize=False,
+            no_special_enemies_standard=True,
+        )
+        sprite_groups = {
+            0x44: DungeonSpriteGroup(
+                group_id=0x44,
+                dungeon_group_id=4,
+                subgroup_0=22,
+                subgroup_1=30,
+                subgroup_2=35,
+                subgroup_3=17,
+            ),
+        }
+
+        _restore_skipped_room_sprite_groups(
+            SimpleNamespace(options=SimpleNamespace(mode="standard")),
+            {room.room_id: room},
+            sprite_groups,
+            {0x44: (70, 73, 19, 82)},
+        )
+
+        group = sprite_groups[0x44]
+        self.assertEqual(
+            (group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3),
+            (70, 73, 19, 82),
+        )
+        self.assertTrue(group.preserve_subgroup_0)
+        self.assertTrue(group.preserve_subgroup_1)
+        self.assertTrue(group.preserve_subgroup_2)
+        self.assertTrue(group.preserve_subgroup_3)
+
+    def test_non_standard_mode_does_not_restore_standard_escape_group(self) -> None:
+        room = DungeonEnemyRoom(
+            room_id=80,
+            room_header_address=0,
+            sprite_table_address=0,
+            graphics_block_id=4,
+            tag_1=0,
+            tag_2=0,
+            sort_sprites_value=0,
+            sprites=(
+                DungeonEnemySprite(address=0x1000, byte_0=0, byte_1=0, sprite_id=0x42, is_overlord=False, has_key=False),
+            ),
+            required_group_id=None,
+            required_subgroup_0=tuple(),
+            required_subgroup_1=tuple(),
+            required_subgroup_2=tuple(),
+            required_subgroup_3=tuple(),
+            is_shutter_room=False,
+            is_water_room=False,
+            do_not_randomize=False,
+            no_special_enemies_standard=True,
+        )
+        sprite_groups = {
+            0x44: DungeonSpriteGroup(
+                group_id=0x44,
+                dungeon_group_id=4,
+                subgroup_0=22,
+                subgroup_1=30,
+                subgroup_2=35,
+                subgroup_3=17,
+            ),
+        }
+
+        _restore_skipped_room_sprite_groups(
+            SimpleNamespace(options=SimpleNamespace(mode="open")),
+            {room.room_id: room},
+            sprite_groups,
+            {0x44: (70, 73, 19, 82)},
+        )
+
+        group = sprite_groups[0x44]
+        self.assertEqual(
+            (group.subgroup_0, group.subgroup_1, group.subgroup_2, group.subgroup_3),
+            (22, 30, 35, 17),
+        )
+        self.assertFalse(group.preserve_subgroup_0)
+        self.assertFalse(group.preserve_subgroup_1)
+        self.assertFalse(group.preserve_subgroup_2)
+        self.assertFalse(group.preserve_subgroup_3)
+
+    def test_standard_beginning_overworld_uses_original_graphics_groups(self) -> None:
+        sprite_groups = {
+            0x00: DungeonSpriteGroup(group_id=0x00, dungeon_group_id=0, subgroup_0=31, subgroup_1=32, subgroup_2=74, subgroup_3=82),
+            0x01: DungeonSpriteGroup(group_id=0x01, dungeon_group_id=0, subgroup_0=31, subgroup_1=32, subgroup_2=74, subgroup_3=82),
+            0x02: DungeonSpriteGroup(group_id=0x02, dungeon_group_id=0, subgroup_0=47, subgroup_1=32, subgroup_2=35, subgroup_3=16),
+        }
+
+        _restore_standard_beginning_overworld_sprite_groups(
+            SimpleNamespace(options=SimpleNamespace(mode="standard")),
+            sprite_groups,
+            {
+                0x00: (0, 73, 0, 0),
+                0x01: (22, 13, 76, 63),
+                0x02: (72, 73, 19, 29),
+            },
+        )
+
+        self.assertEqual(
+            (sprite_groups[0x00].subgroup_0, sprite_groups[0x00].subgroup_1, sprite_groups[0x00].subgroup_2, sprite_groups[0x00].subgroup_3),
+            (0, 73, 0, 0),
+        )
+        self.assertEqual(
+            (sprite_groups[0x01].subgroup_0, sprite_groups[0x01].subgroup_1, sprite_groups[0x01].subgroup_2, sprite_groups[0x01].subgroup_3),
+            (22, 13, 76, 63),
+        )
+        self.assertEqual(
+            (sprite_groups[0x02].subgroup_0, sprite_groups[0x02].subgroup_1, sprite_groups[0x02].subgroup_2, sprite_groups[0x02].subgroup_3),
+            (72, 73, 19, 29),
+        )
+        self.assertTrue(sprite_groups[0x00].preserve_subgroup_0)
+        self.assertTrue(sprite_groups[0x00].preserve_subgroup_1)
+        self.assertTrue(sprite_groups[0x00].preserve_subgroup_2)
+        self.assertTrue(sprite_groups[0x00].preserve_subgroup_3)
+        self.assertTrue(sprite_groups[0x01].preserve_subgroup_0)
+        self.assertTrue(sprite_groups[0x01].preserve_subgroup_1)
+        self.assertTrue(sprite_groups[0x01].preserve_subgroup_2)
+        self.assertTrue(sprite_groups[0x01].preserve_subgroup_3)
+        self.assertTrue(sprite_groups[0x02].preserve_subgroup_0)
+        self.assertTrue(sprite_groups[0x02].preserve_subgroup_1)
+        self.assertTrue(sprite_groups[0x02].preserve_subgroup_2)
+        self.assertTrue(sprite_groups[0x02].preserve_subgroup_3)
+
+    def test_standard_escape_overworld_areas_still_randomize_graphics_block(self) -> None:
+        area = OverworldEnemyArea(
+            area_id=0x2B,
+            sprite_table_address=0,
+            graphics_block_address=0,
+            graphics_block_id=0x00,
+            bush_sprite_id=0x42,
+            sprites=(
+                OverworldEnemySprite(address=0x1000, y_coord=0x20, x_coord=0x30, sprite_id=0x41),
+            ),
+            do_not_randomize=False,
+        )
+        sprite_groups = {
+            0x00: DungeonSpriteGroup(
+                group_id=0x00,
+                dungeon_group_id=0,
+                subgroup_0=22,
+                subgroup_1=13,
+                subgroup_2=23,
+                subgroup_3=27,
+            ),
+            0x03: DungeonSpriteGroup(
+                group_id=0x03,
+                dungeon_group_id=0,
+                subgroup_0=31,
+                subgroup_1=32,
+                subgroup_2=74,
+                subgroup_3=82,
+            ),
+        }
+
+        with patch("worlds.alttp.EnemyShuffle.get_possible_overworld_sprite_groups", return_value=(sprite_groups[0x03],)):
+            randomized_areas = _randomize_overworld_areas(
+                SimpleNamespace(options=SimpleNamespace(mode="standard"), random=random.Random(0)),
+                {area.area_id: area},
+                sprite_groups,
+                tuple(),
+                tuple(),
+            )
+
+        randomized_area = randomized_areas[0x2B]
+        self.assertFalse(randomized_area.skipped_randomization)
+        self.assertEqual(randomized_area.graphics_block_id, 0x03)
+        self.assertEqual([sprite.sprite_id for sprite in randomized_area.sprites], [0x41])
+        self.assertEqual(randomized_area.bush_sprite_id, 0x42)
 
     @staticmethod
     def _requirement(
