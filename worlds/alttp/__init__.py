@@ -1,3 +1,4 @@
+import collections
 import logging
 import os
 import random
@@ -12,13 +13,15 @@ from .Dungeons import create_dungeons, Dungeon
 from .EntranceShuffle import link_entrances, link_inverted_entrances, plando_connect
 from .InvertedRegions import create_inverted_regions, mark_dark_world_regions
 from .ItemPool import generate_itempool, difficulties
-from .Items import item_init_table, item_name_groups, item_table, GetBeemizerItem
+from .Items import (item_init_table, item_name_groups, item_table, GetBeemizerItem, default_key_ring_data,
+                    key_ring_name_to_small_key, key_ring_option_names, small_key_name_to_key_ring,
+                    small_key_name_to_key_ring_option)
 from .Options import ALTTPOptions, small_key_shuffle
 from .PotShuffle import generate_pot_shuffle
 from .Regions import lookup_name_to_id, create_regions, mark_light_world_regions, lookup_vanilla_location_to_entrance, \
     is_main_entrance, key_drop_data
-from .Rom import LocalRom, patch_rom, patch_race_rom, apply_rom_settings, \
-    get_hash_string, get_base_rom_path, LttPDeltaPatch
+from .Rom import TokenRom, patch_rom, apply_rom_settings, \
+    get_hash_string, LttPDeltaPatch
 from .Rules import set_rules
 from .Shops import create_shops, Shop, push_shop_inventories, ShopType, price_rate_display, price_type_display_name
 from .StateHelpers import can_buy_unlimited
@@ -282,6 +285,8 @@ class ALTTPWorld(World):
     def __init__(self, *args, **kwargs):
         self.dungeon_local_item_names = set()
         self.dungeon_specific_item_names = set()
+        self.key_rings = set()
+        self.key_ring_data = default_key_ring_data.copy()
         self.rom_name_available_event = threading.Event()
         self.pushed_shop_inventories = threading.Event()
         self.has_progressive_bows = False
@@ -303,9 +308,6 @@ class ALTTPWorld(World):
 
     @classmethod
     def stage_assert_generate(cls, multiworld: MultiWorld):
-        rom_file = get_base_rom_path()
-        if not os.path.exists(rom_file):
-            raise FileNotFoundError(rom_file)
         if multiworld.is_race:
             import xxtea  # noqa
 
@@ -330,14 +332,43 @@ class ALTTPWorld(World):
         if self.options.pot_shuffle:
             self.pot_shuffle_state = generate_pot_shuffle(self)
 
+        locked_small_key_drops = collections.Counter()
+        if not self.options.key_drop_shuffle:
+            locked_small_key_drops.update(
+                key_data[3]
+                for key_data in key_drop_data.values()
+                if key_data[3].startswith("Small Key (")
+            )
+        self.key_ring_data = {
+            key_ring_name: quantity - locked_small_key_drops[key_ring_name_to_small_key[key_ring_name]]
+            for key_ring_name, quantity in default_key_ring_data.items()
+        }
+
+        if self.options.small_key_shuffle == small_key_shuffle.option_universal:
+            self.key_rings = set()
+        elif self.options.key_rings == 'off':
+            self.key_rings = set()
+        elif self.options.key_rings == 'all':
+            self.key_rings = set(key_ring_option_names)
+        elif self.options.key_rings == 'choose':
+            self.key_rings = set(self.options.key_rings_list.value)
+        elif self.options.key_rings == 'random_dungeons':
+            self.key_rings = set(self.random.sample(key_ring_option_names,
+                                                    self.random.randint(0, len(key_ring_option_names))))
+
         if self.options.mode == 'standard':
+            hyrule_castle_key_item = self.get_dungeon_small_key_item_name("Small Key (Hyrule Castle)")
             if self.options.small_key_shuffle:
-                if (self.options.small_key_shuffle not in
-                        (small_key_shuffle.option_universal, small_key_shuffle.option_own_dungeons,
-                         small_key_shuffle.option_start_with)):
-                    self.multiworld.local_early_items[self.player]["Small Key (Hyrule Castle)"] = 1
-                self.options.local_items.value.add("Small Key (Hyrule Castle)")
-                self.options.non_local_items.value.discard("Small Key (Hyrule Castle)")
+                if hyrule_castle_key_item:
+                    if (self.options.small_key_shuffle not in
+                            (small_key_shuffle.option_universal, small_key_shuffle.option_own_dungeons,
+                             small_key_shuffle.option_start_with)):
+                        self.multiworld.local_early_items[self.player][hyrule_castle_key_item] = 1
+                    self.options.local_items.value.add(hyrule_castle_key_item)
+                self.options.non_local_items.value -= {
+                    "Small Key (Hyrule Castle)",
+                    small_key_name_to_key_ring["Small Key (Hyrule Castle)"],
+                }
             if self.options.big_key_shuffle:
                 self.options.local_items.value.add("Big Key (Hyrule Castle)")
                 self.options.non_local_items.value.discard("Big Key (Hyrule Castle)")
@@ -368,7 +399,10 @@ class ALTTPWorld(World):
             elif option == "different_world":
                 self.options.non_local_items.value |= self.item_name_groups[option.item_name_group]
                 if self.options.mode == "standard":
-                    self.options.non_local_items.value -= {"Small Key (Hyrule Castle)"}
+                    self.options.non_local_items.value -= {
+                        "Small Key (Hyrule Castle)",
+                        small_key_name_to_key_ring["Small Key (Hyrule Castle)"],
+                    }
             elif option.in_dungeon:
                 self.dungeon_local_item_names |= self.item_name_groups[option.item_name_group]
                 if option == "original_dungeon":
@@ -504,6 +538,32 @@ class ALTTPWorld(World):
         elif item.advancement:
             return item_name
 
+    def get_dungeon_small_key_item_name(self, small_key_name: str) -> typing.Optional[str]:
+        key_ring_name = small_key_name_to_key_ring.get(small_key_name)
+        if key_ring_name and small_key_name_to_key_ring_option[small_key_name] in self.key_rings:
+            if self.key_ring_data[key_ring_name] > 1:
+                return key_ring_name
+            return small_key_name if self.key_ring_data[key_ring_name] else None
+        return small_key_name
+
+    def collect(self, state: CollectionState, item: Item) -> bool:
+        small_key_name = key_ring_name_to_small_key.get(item.name)
+        if small_key_name:
+            count = self.key_ring_data[item.name]
+            if count:
+                state.add_item(small_key_name, self.player, count)
+            return True
+        return super().collect(state, item)
+
+    def remove(self, state: CollectionState, item: Item) -> bool:
+        small_key_name = key_ring_name_to_small_key.get(item.name)
+        if small_key_name:
+            count = self.key_ring_data[item.name]
+            if count:
+                state.remove_item(small_key_name, self.player, count)
+            return True
+        return super().remove(state, item)
+
     def pre_fill(self):
         from Fill import fill_restrictive, FillError
         attempts = 5
@@ -544,7 +604,9 @@ class ALTTPWorld(World):
         if self.options.mode == 'standard' and self.options.small_key_shuffle \
                 and self.options.small_key_shuffle != small_key_shuffle.option_universal and \
                 self.options.small_key_shuffle != small_key_shuffle.option_own_dungeons:
-            self.multiworld.local_early_items[self.player]["Small Key (Hyrule Castle)"] = 1
+            hyrule_castle_key_item = self.get_dungeon_small_key_item_name("Small Key (Hyrule Castle)")
+            if hyrule_castle_key_item:
+                self.multiworld.local_early_items[self.player][hyrule_castle_key_item] = 1
 
     @classmethod
     def stage_pre_fill(cls, world):
@@ -562,12 +624,20 @@ class ALTTPWorld(World):
         self.pushed_shop_inventories.wait()
 
         try:
-            rom = LocalRom(get_base_rom_path())
+            patch = LttPDeltaPatch(
+                os.path.join(output_directory,
+                             f"{self.multiworld.get_out_file_name_base(self.player)}{LttPDeltaPatch.patch_file_ending}"),
+                player=player,
+                player_name=multiworld.player_name[player],
+            )
+            if multiworld.is_race:
+                patch.use_encrypted_token_file()
+            rom = TokenRom(patch)
 
             patch_rom(multiworld, rom, player)
 
             if multiworld.is_race:
-                patch_race_rom(rom, multiworld, player)
+                patch.add_race_rom_encryption(multiworld, player)
 
             multiworld.spoiler.hashes[player] = get_hash_string(rom.hash)
 
@@ -594,12 +664,7 @@ class ALTTPWorld(World):
                                deathlink=self.options.death_link,
                                allowcollect=self.options.allow_collect)
 
-            rompath = os.path.join(output_directory, f"{self.multiworld.get_out_file_name_base(self.player)}.sfc")
-            rom.write_to_file(rompath)
-            patch = LttPDeltaPatch(os.path.splitext(rompath)[0]+LttPDeltaPatch.patch_file_ending, player=player,
-                                   player_name=multiworld.player_name[player], patched_path=rompath)
             patch.write()
-            os.unlink(rompath)
             self.rom_name = rom.name
         except:
             raise
