@@ -145,8 +145,8 @@ class ClientCommandProcessor(CommandProcessor):
         lookup = lookup[self.ctx.game]
         self.output(f"{name} for {self.ctx.game}")
         for entry_id, entry_name in lookup.items():
-            # negative ids are meta locations (Cheat Console, Server), not part of the game
-            if entry_id < 0:
+            # negative location ids are meta locations (Cheat Console, Server), not part of the game
+            if name == "Location Names" and entry_id < 0:
                 continue
             self.output(entry_name)
         return True
