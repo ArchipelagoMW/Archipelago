@@ -54,8 +54,7 @@ try: LauncherComponents.components.append(
         "OpenRCT2 Client",
         func=launch_client,
         component_type=LauncherComponents.Type.CLIENT,
-        # OpenRCT2 icon credit to the OpenRCT2 team: 
-        # https://github.com/OpenRCT2/OpenRCT2/blob/develop/resources/logo/icon_x96.png
+        # Thanks @massimilianodelliubaldini for the icon! 
         icon='openrct2icon',
         description="Open the OpenRCT2 client to connect your game to the multiworld!\n"
             + _random_message.choice(messages)
