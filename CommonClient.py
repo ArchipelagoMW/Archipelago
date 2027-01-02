@@ -144,8 +144,10 @@ class ClientCommandProcessor(CommandProcessor):
         lookup = self.ctx.item_names if name == "Item Names" else self.ctx.location_names
         lookup = lookup[self.ctx.game]
         self.output(f"{name} for {self.ctx.game}")
-        for name in lookup.values():
-            self.output(name)
+        for lookup_id, lookup_name in lookup.items():
+            if lookup_id <= 0:
+                continue
+            self.output(lookup_name)
         return True
 
     def _cmd_items(self) -> bool:
